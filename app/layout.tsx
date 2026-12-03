@@ -124,15 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <div className="footer-bottom">
               <span>
-                © {new Date().getFullYear()} CINEVOOD · All rights reserved ·{' '}
-                <a
-                  href="https://nmct-studio.vercel.app"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="footer-maker"
-                >
-                  Harsh
-                </a>
+                © {new Date().getFullYear()} CINEVOOD · All rights reserved · Harsh
               </span>
               <span>Next.js · Prisma · Auth.js · TMDB + IMDbio metadata</span>
             </div>

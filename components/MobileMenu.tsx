@@ -77,10 +77,7 @@ export default function MobileMenu({ items }: { items: Item[] }) {
               <span className="faint mono" style={{ fontSize: 10, letterSpacing: '0.1em' }}>EN / HINGLISH</span>
             </div>
             <p className="faint" style={{ fontSize: 11, lineHeight: 1.6, marginTop: 'auto' }}>
-              © {new Date().getFullYear()} CINEVOOD · All rights reserved —{' '}
-              <a href="https://nmct-studio.vercel.app" target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>
-                Harsh
-              </a>
+              © {new Date().getFullYear()} CINEVOOD · All rights reserved · Harsh
             </p>
           </div>
         </div>
