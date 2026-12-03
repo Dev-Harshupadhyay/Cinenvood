@@ -34,14 +34,14 @@ That is a deliberate product decision — it keeps the site legal, advertiser-sa
 | Area | What you get |
 | --- | --- |
 | **Discovery** | Poster-first homepage with a featured title, genre chips, movie + TV-series poster rails, and no review-feed cards |
-| **Catalogue** | 270 seeded films plus TMDB-imported films and TV series; poster, backdrops, cast, director, runtime, and TMDB scores. Filter by title type, genre, and trending / rating / newest / title |
+| **Catalogue** | Seeded films plus auto-synced TMDB films and TV series; poster, backdrops, cast, director, runtime, and TMDB scores. Filter by title type, genre, and trending / rating / newest / title |
 | **Title page** | Movie and TV-series details, score ring, rating distribution, cast, LIKE + WATCHLIST, review composer, local community reviews, separate IMDb reviews, similar titles, JSON-LD |
 | **Reviews** | 10-star picker, headline, body, spoiler blur-reveal, one review per user per film (upsert), likes, threaded comments |
 | **Admin verdict** | Any review by an ADMIN gets a premium animated card — conic gradient border, Instrument Serif headline, drop cap, PINNED badge, signature |
 | **Dashboard** | Stats (reviews, likes received, comments, watchlist), my reviews, watchlist, editable profile |
 | **Admin panel** | Responsive control room: KPIs, moderation, catalogue, members, evidence-based Jarvis editorial summaries, TMDB import, YouTube trailer search, analytics and audit trail — password-only admin session |
 | **Trailers** | Saved English/Hindi links first; otherwise TMDB-linked YouTube trailers are tried before optional YouTube Data API search. In-page player, selected-video YouTube link, and manual search fallback remain available |
-| **Jarvis** | Ask grounded movie questions, draft an editable review with explicit consent, or click **Jarvis Review** on a search result/title page to generate and cache a bilingual owner-style editorial review with a distinct Jarvis verdict score; no catalogue-wide batch generation; uses IMDbio title facts and available non-spoiler reviews |
+| **Jarvis** | A single job: write the review. Jarvis follows a fixed rulebook (`lib/jarvis-rulebook.ts`) — owner-voice style learned from Harsh's own published reviews, spoiler-free by rule, verified IMDb metadata + non-spoiler evidence only, and **both Hinglish and English editions** in one saved editorial review. Readers toggle editions on the title page; a missing review shows a **Jarvis review likho** button, and admins can backfill every title in batches from the Editorial tab. |
 | **Auth** | Google OAuth for members; separate `ADMIN_EMAIL` + `ADMIN_PASSWORD` sign-in at `/admin/login`; a Google session alone never grants admin access |
 | **Guest mode** | Signed-out visitors get a `localStorage` guest id and **read-only** access — browse catalogue and read every review, no account created |
 | **Rate limiting** | Two-layer (instance memory + shared Postgres counter) on search, admin pages/actions, sign-in, reviews, comments, likes and analytics beacons — 429 + `Retry-After`, no bypass flag |
@@ -154,9 +154,24 @@ TMDB_API_KEY=""                      # v3 key or v4 read token — both auto-det
 YOUTUBE_API_KEY=""                   # optional: YouTube Data API v3 trailer search
 IMDBIO_API_URL=""                    # optional: Render FastAPI service URL
 IMDBIO_API_TOKEN=""                  # same private token configured on Render
-GEMINI_API_KEY=""                    # optional: Jarvis Q&A, cached public reviews, consent-gated drafts and translations
+GEMINI_API_KEY=""                    # Jarvis reviews (Hinglish + English), consent-gated drafts and translations
+CRON_SECRET=""                       # shared secret for the scheduled TMDB sync (/api/tmdb/sync)
 OMDB_API_KEY=""                      # optional: RT / Metacritic scores
 ```
+
+### Automatic catalogue refresh (TMDB)
+
+Naye films aur webseries **khud** catalogue mein aate hain — koi manual import zaroori nahi:
+
+| Kya | Kaise |
+| --- | --- |
+| **Scheduled sync** | `vercel.json` ka cron roz 03:00 UTC par `/api/tmdb/sync?kinds=trending,now_playing,on_the_air&limit=14` chalata hai. Vercel `Authorization: Bearer $CRON_SECRET` bhejta hai. |
+| **Admin one-click** | Admin panel → **TMDB import** → *Auto-sync* card → preset (Daily mix / Films only / Webseries only) chuno → **Sync now**. |
+| **Jarvis backfill** | Admin panel → **Editorial** → *Jarvis backfill* → jitne titles par Jarvis review nahi hai unke liye 5-5 karke reviews banao. |
+| **Home freshness** | Home page 5 minute mein revalidate hota hai; "Recently added" ab `createdAt` (import time) par sort hota hai, release year par nahi. |
+| **Pagination** | `/movies` 48 titles per page dikhata hai — pehle 60 par ruk jaata tha aur baaki catalogue chhup jaata tha. |
+
+> **Required env:** `TMDB_API_KEY` (warna sync silently demo mode), `CRON_SECRET` (warna cron route 401 deta hai), `GEMINI_API_KEY` (Jarvis reviews ke liye).
 
 ### Signing in
 

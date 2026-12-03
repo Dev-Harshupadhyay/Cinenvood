@@ -19,6 +19,15 @@ type PosterImageProps = {
   style?: CSSProperties;
 };
 
+const PLACEHOLDER = '/posters/placeholder.svg';
+
+/**
+ * Thumbnail resolution chain (har step ek hi baar):
+ *   1. `src` — DB ka saved poster (TMDB relay / local seed / IMDb cover)
+ *   2. `secondarySrc` — movie page par IMDb cover (agar DB poster fail ho)
+ *   3. `/api/imdb/poster` — IMDbio → fallback TMDB ka best match
+ *  Teeno fail hone par hi "thumbnail unavailable" tile aata hai.
+ */
 export default function PosterImage({
   src,
   secondarySrc,
@@ -34,55 +43,57 @@ export default function PosterImage({
   loading = 'lazy',
   style
 }: PosterImageProps) {
-  const [imageUrl, setImageUrl] = useState(src || '');
+  const initial = src || '';
+  const [imageUrl, setImageUrl] = useState(initial === PLACEHOLDER ? '' : initial);
   const [failed, setFailed] = useState(false);
   const [resolving, setResolving] = useState(false);
-  const fallbackAttempted = useRef(false);
+  // 0 = kuch nahi, 1 = secondary, 2 = api lookup ho chuka
+  const step = useRef(0);
+
+  const swapTo = useCallback((next: string | null | undefined) => {
+    const value = (next ?? '').trim();
+    if (!value || value === PLACEHOLDER) return false;
+    setImageUrl(value);
+    return true;
+  }, []);
 
   const findFallbackPoster = useCallback(async () => {
-    if (fallbackAttempted.current) {
-      setFailed(true);
-      setResolving(false);
-      return;
-    }
-    fallbackAttempted.current = true;
-
-    if (secondarySrc && secondarySrc !== imageUrl) {
-      setImageUrl(secondarySrc);
-      return;
+    // step 1: alternate stored poster
+    if (step.current < 1 && secondarySrc && secondarySrc !== imageUrl) {
+      step.current = 1;
+      if (swapTo(secondarySrc)) return;
     }
 
-    if (!title.trim() && !imdbId) {
-      setFailed(true);
-      return;
-    }
-
-    setResolving(true);
-    try {
-      const params = new URLSearchParams({ title, mediaType, source: fallbackSource });
-      if (year) params.set('year', String(year));
-      if (imdbId) params.set('imdbId', imdbId);
-      const response = await fetch(`/api/imdb/poster?${params.toString()}`, {
-        headers: { accept: 'application/json' }
-      });
-      const data: { coverUrl?: unknown } = response.ok ? await response.json() : {};
-      const coverUrl = typeof data.coverUrl === 'string' ? data.coverUrl.trim() : '';
-      if (coverUrl && coverUrl !== imageUrl) {
-        setImageUrl(coverUrl);
-        setResolving(false);
-        return;
+    // step 2: server-side lookup
+    if (step.current < 2 && (title.trim().length >= 2 || imdbId)) {
+      step.current = 2;
+      setResolving(true);
+      try {
+        const params = new URLSearchParams({ title, mediaType, source: fallbackSource });
+        if (year) params.set('year', String(year));
+        if (imdbId) params.set('imdbId', imdbId);
+        const response = await fetch(`/api/imdb/poster?${params.toString()}`, {
+          headers: { accept: 'application/json' }
+        });
+        const data: { coverUrl?: unknown } = response.ok ? await response.json() : {};
+        const coverUrl = typeof data.coverUrl === 'string' ? data.coverUrl.trim() : '';
+        if (coverUrl && coverUrl !== imageUrl) {
+          setImageUrl(coverUrl);
+          setResolving(false);
+          return;
+        }
+      } catch {
+        // Best-effort only; the page must stay usable.
       }
-    } catch {
-      // Poster lookup is a best-effort fallback; the title page should remain usable.
+      setResolving(false);
     }
-    setResolving(false);
-    setFailed(true);
-  }, [fallbackSource, imageUrl, imdbId, mediaType, secondarySrc, title, year]);
 
+    setFailed(true);
+  }, [fallbackSource, imageUrl, imdbId, mediaType, secondarySrc, swapTo, title, year]);
+
+  // Poster missing ya placeholder ho to turant chain chalao.
   useEffect(() => {
-    if ((!imageUrl || imageUrl === '/posters/placeholder.svg' || imageUrl.endsWith('/posters/placeholder.svg')) && !failed) {
-      void findFallbackPoster();
-    }
+    if (!failed && !imageUrl) void findFallbackPoster();
   }, [failed, findFallbackPoster, imageUrl]);
 
   if (failed) {
@@ -100,27 +111,39 @@ export default function PosterImage({
   }
 
   if (resolving && !imageUrl) {
-    return <div className="poster-image-unavailable poster-image-loading" role="status" aria-label={`Finding a thumbnail for ${title}`} style={style}>Finding thumbnail…</div>;
+    return (
+      <div className="poster-image-unavailable poster-image-loading" role="status" aria-label={`Finding a thumbnail for ${title}`} style={style}>
+        Finding thumbnail…
+      </div>
+    );
   }
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={imageUrl || '/posters/placeholder.svg'}
+      src={imageUrl || PLACEHOLDER}
       alt={alt}
       className={className}
       loading={loading}
       decoding="async"
+      fetchPriority={loading === 'eager' ? 'high' : 'auto'}
       width={width}
       height={height}
       style={style}
       onError={() => {
-        if (fallbackAttempted.current) {
-          setFailed(true);
-          setResolving(false);
-        } else {
+        // current image fail → agla step chain mein
+        const hadSecondary = step.current >= 1;
+        const hadApi = step.current >= 2;
+        if (!hadSecondary && !hadApi) {
           void findFallbackPoster();
+          return;
         }
+        if (!hadApi) {
+          void findFallbackPoster();
+          return;
+        }
+        setFailed(true);
+        setResolving(false);
       }}
     />
   );

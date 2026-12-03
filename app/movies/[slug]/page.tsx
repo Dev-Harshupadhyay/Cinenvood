@@ -164,10 +164,9 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
               likes={title._count.likes}
               initialWatch={Boolean(watch)}
             />
-            <Link href="#review" className="btn btn-primary">
-              Write a review
+            <Link href={sessionUser ? '#review' : `/login?next=/movies/${title.slug}`} className="btn btn-primary">
+              {sessionUser ? 'Write a review' : 'Sign in to review'}
             </Link>
-            <Link href={`/jarvis?titleId=${encodeURIComponent(title.id)}&mode=ask`} className="btn btn-ghost">Ask Jarvis</Link>
             {title.trailerEn || title.trailerHi ? <TrailerModal title={title.title} trailerEn={title.trailerEn} trailerHi={title.trailerHi} /> : null}
             <ImdbTrailer
               title={title.title}
@@ -247,7 +246,7 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
           {reviewsForCards.length === 0 ? (
             <div className="empty">
               <b>No reviews yet</b>
-              Pehla verdict tumhara ho sakta hai.
+              Pehla verdict tumhara ho sakta hai — ya upar se Jarvis review banao, jo sabko dikhega.
             </div>
           ) : (
             <div className="review-list">

@@ -126,7 +126,20 @@ export async function searchEverywhere(input: string): Promise<UnifiedSearchResu
       popularity: item.popularity
     }));
 
-  const external = [...externalImdb, ...externalTmdb].sort((a, b) => {
+  // Ek hi title IMDbio aur TMDB dono se aa sakta hai — naam+saal+type par dedupe,
+  // warna user ko search mein do identical rows dikhte hain.
+  const deduped = new Map<string, UnifiedSearchResult>();
+  for (const item of [...externalImdb, ...externalTmdb]) {
+    const key = `${item.mediaType}:${normalize(item.title)}:${item.year || ''}`;
+    const existing = deduped.get(key);
+    if (!existing) {
+      deduped.set(key, item);
+      continue;
+    }
+    // IMDb source ko priority do (rating + cover URL better hote hain).
+    if (existing.source !== 'imdb' && item.source === 'imdb') deduped.set(key, item);
+  }
+  const external = [...deduped.values()].sort((a, b) => {
     const aExact = normalize(a.title) === normalizedQuery ? 1 : 0;
     const bExact = normalize(b.title) === normalizedQuery ? 1 : 0;
     return bExact - aExact || (b.popularity ?? b.score ?? 0) - (a.popularity ?? a.score ?? 0);

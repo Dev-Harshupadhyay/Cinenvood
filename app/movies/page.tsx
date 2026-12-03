@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import PosterCard from '@/components/PosterCard';
-import { getCatalogue, getGenres } from '@/lib/queries';
+import { getCataloguePage, getGenres } from '@/lib/queries';
 import { settle } from '@/lib/safe';
 import DataBanner from '@/components/DataBanner';
 
@@ -18,20 +18,25 @@ const SORTS = [
   { key: 'title', label: 'A–Z' }
 ];
 
+const PAGE_SIZE = 48;
+
 export default async function MoviesPage({
   searchParams
 }: {
-  searchParams: Promise<{ q?: string; genre?: string; sort?: string; type?: string }>;
+  searchParams: Promise<{ q?: string; genre?: string; sort?: string; type?: string; page?: string }>;
 }) {
-  const { q = '', genre = 'All', sort = 'trending', type = 'all' } = await searchParams;
+  const { q = '', genre = 'All', sort = 'trending', type = 'all', page = '1' } = await searchParams;
   const mediaType: 'movie' | 'tv' | 'all' = type === 'movie' || type === 'tv' ? type : 'all';
-  const [genresRes, titlesRes] = await Promise.all([
+  const currentPage = Math.max(1, Number(page) || 1);
+  const [genresRes, pageRes] = await Promise.all([
     settle(getGenres(), [] as string[]),
-    settle(getCatalogue({ q, genre, sort, take: 60, mediaType }), [])
+    settle(getCataloguePage({ q, genre, sort, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE, mediaType }), { page: [], total: 0, hasMore: false })
   ]);
   const genres = genresRes.data;
-  const titles = titlesRes.data;
-  const dataError = genresRes.error ?? titlesRes.error;
+  const titles = pageRes.data.page;
+  const total = pageRes.data.total;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const dataError = genresRes.error ?? pageRes.error;
 
   const qs = (patch: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -39,7 +44,8 @@ export default async function MoviesPage({
     if (genre !== 'All') p.set('genre', genre);
     if (sort !== 'trending') p.set('sort', sort);
     if (mediaType !== 'all') p.set('type', mediaType);
-    Object.entries(patch).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)));
+    if (patch.page) p.set('page', patch.page);
+    Object.entries(patch).forEach(([k, v]) => (k !== 'page' && (v ? p.set(k, v) : p.delete(k))));
     const s = p.toString();
     return `/movies${s ? `?${s}` : ''}`;
   };
@@ -52,7 +58,7 @@ export default async function MoviesPage({
           <div className="eyebrow">Catalogue</div>
           <h1 style={{ fontSize: 'clamp(28px,4vw,42px)' }}>{q ? `Results for “${q}”` : 'Every title, one shelf'}</h1>
           <p className="sub">
-            {titles.length} title{titles.length === 1 ? '' : 's'} · {mediaType === 'all' ? 'films & series' : mediaType === 'tv' ? 'TV series' : 'films'} · {genre === 'All' ? 'all genres' : genre} · sorted by {sort}
+            {total} title{total === 1 ? '' : 's'} · dikha rahe hain {titles.length} (page {currentPage}/{totalPages}) · {mediaType === 'all' ? 'films & series' : mediaType === 'tv' ? 'TV series' : 'films'} · {genre === 'All' ? 'all genres' : genre}
           </p>
         </div>
         {q ? (
@@ -99,11 +105,20 @@ export default async function MoviesPage({
           {mediaType === 'tv' ? 'Try the header search for IMDb discovery, or import a series from the admin panel.' : 'Filter badlo ya search clear karo.'}
         </div>
       ) : (
-        <div className="grid-posters">
-          {titles.map((t, i) => (
-            <PosterCard key={t.id} title={t} priority={i < 5} />
-          ))}
-        </div>
+        <>
+          <div className="grid-posters">
+            {titles.map((t, i) => (
+              <PosterCard key={t.id} title={t} priority={i < 5} />
+            ))}
+          </div>
+          {totalPages > 1 ? (
+            <nav className="chip-row" style={{ marginTop: 24, justifyContent: 'center' }} aria-label="Pagination">
+              {currentPage > 1 ? <Link href={qs({ page: String(currentPage - 1) })} className="btn btn-sm">← Previous</Link> : null}
+              <span className="tag">Page {currentPage} / {totalPages}</span>
+              {currentPage < totalPages ? <Link href={qs({ page: String(currentPage + 1) })} className="btn btn-sm btn-primary">Next →</Link> : null}
+            </nav>
+          ) : null}
+        </>
       )}
     </div>
   );

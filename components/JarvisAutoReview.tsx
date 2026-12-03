@@ -19,6 +19,7 @@ type ResponseData = {
 };
 
 type State = 'idle' | 'loading' | 'ready' | 'unavailable';
+type Edition = 'hi' | 'en';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -34,24 +35,11 @@ function isReviewData(value: unknown): value is ReviewData {
     (value.bodyEn === null || typeof value.bodyEn === 'string');
 }
 
-function conciseDisplay(body: string | null) {
-  const fullText = (body ?? '').replace(/\s+/g, ' ').trim();
-  const sentences = fullText.match(/[^.!?।]+[.!?।]+|[^.!?।]+$/g) ?? [fullText];
-  const kept: string[] = [];
-  let wordCount = 0;
-  for (const sentence of sentences) {
-    if (kept.length >= 3) break;
-    const words = sentence.trim().split(/\s+/).filter(Boolean);
-    const remaining = 75 - wordCount;
-    if (words.length > remaining) {
-      if (remaining > 0 && kept.length === 0) kept.push(`${words.slice(0, remaining).join(' ')}…`);
-      break;
-    }
-    kept.push(sentence.trim());
-    wordCount += words.length;
-  }
-  const text = kept.join(' ').trim();
-  return { text, shortened: text !== fullText };
+/** Saved old reviews may only have the English edition — use it for both tabs rather than showing an empty tab. */
+function editionsOf(review: ReviewData) {
+  const english = { headline: review.headlineEn, body: review.bodyEn };
+  const hinglish = review.bodyHi || review.headlineHi ? { headline: review.headlineHi, body: review.bodyHi } : english;
+  return { hi: hinglish, en: english };
 }
 
 export default function JarvisAutoReview({ imdbId, titleId, title, compact = false, initialReview = null, initialImdbRating = null }: {
@@ -67,6 +55,7 @@ export default function JarvisAutoReview({ imdbId, titleId, title, compact = fal
   const [sources, setSources] = useState(initialReview ? 'Saved Jarvis review · shared with everyone' : '');
   const [state, setState] = useState<State>(initialReview ? 'ready' : 'idle');
   const [message, setMessage] = useState('');
+  const [edition, setEdition] = useState<Edition>('hi');
 
   async function requestReview() {
     if (!imdbId && !titleId) {
@@ -102,35 +91,52 @@ export default function JarvisAutoReview({ imdbId, titleId, title, compact = fal
   }
 
   if (state === 'ready' && review) {
-    const headline = review.headlineEn;
-    const body = conciseDisplay(review.bodyEn);
+    const editions = editionsOf(review);
+    const active = editions[edition];
     return (
       <article className={`panel jarvis-auto-review${compact ? ' jarvis-auto-review--compact' : ''}`} data-jarvis-auto-review="true">
         <div className="panel-title">
-          <span>✦ Jarvis Auto Review · English{title ? ` · ${title}` : ''}</span>
-          <span className="tag">Saved</span>
+          <span>✦ Jarvis Review{title ? ` · ${title}` : ''}</span>
+          <span className="tag">Saved for everyone</span>
         </div>
+
         <div className="jarvis-auto-review-meta">
           <span className="tag tag-gold">Jarvis verdict · {review.rating}/10</span>
-          {imdbRating !== null ? <span className="tag">IMDbio ★ {imdbRating.toFixed(1)}/10</span> : null}
+          {imdbRating !== null ? <span className="tag">IMDb ★ {imdbRating.toFixed(1)}</span> : null}
           <span className="faint">{sources}</span>
         </div>
-        {headline ? <h3 className="jarvis-auto-review-headline">{headline}</h3> : null}
-        <p className="jarvis-auto-review-copy">{body.text}</p>
-        {body.shortened ? <p className="faint">Showing a concise excerpt from the saved review.</p> : null}
-        <p className="jarvis-auto-review-disclosure">AI-generated in the owner’s editorial style from published review examples and IMDbio information. It is not a personal viewing claim by the owner.</p>
+
+        <div className="jarvis-edition-switch" role="tablist" aria-label="Jarvis review edition">
+          <button type="button" role="tab" aria-selected={edition === 'hi'} data-active={edition === 'hi'} onClick={() => setEdition('hi')}>
+            Hinglish
+          </button>
+          <button type="button" role="tab" aria-selected={edition === 'en'} data-active={edition === 'en'} onClick={() => setEdition('en')}>
+            English
+          </button>
+        </div>
+
+        {active.headline ? <h3 className="jarvis-auto-review-headline">{active.headline}</h3> : null}
+        <p className="jarvis-auto-review-copy">{active.body}</p>
+        <p className="jarvis-auto-review-disclosure">
+          AI-generated in the owner’s editorial voice from his published reviews and IMDb information. Spoiler-free by rule; this is Jarvis’s verdict, not a personal viewing claim.
+        </p>
       </article>
     );
   }
 
   return (
     <section className={`panel jarvis-auto-review${compact ? ' jarvis-auto-review--compact' : ''}`} aria-live="polite">
-      <div className="panel-title"><span>✦ Generate Short English Jarvis Review</span><span className="tag">On demand</span></div>
-      {state === 'loading' ? <p className="faint">Jarvis is preparing a short English review…</p> : null}
+      <div className="panel-title"><span>✦ Jarvis Review</span><span className="tag">Hinglish + English</span></div>
+      {state === 'loading' ? <p className="faint">Jarvis is writing this review in Hinglish and English…</p> : null}
       {message ? <p className="faint" role="status">{message}</p> : null}
-      {state === 'idle' ? <p className="faint">Jarvis uses the owner’s published reviews as style examples to create and save one short English review for this title.</p> : null}
+      {state === 'idle' ? (
+        <p className="faint">
+          Is title par abhi koi review nahi hai. Jarvis owner ke published reviews se likhna seekh kar ek spoiler-free review
+          Hinglish aur English dono mein bana kar save karega — phir sabko yahi dikhega.
+        </p>
+      ) : null}
       <button type="button" className={`btn btn-primary jarvis-review-trigger${compact ? ' btn-sm' : ''}`} onClick={requestReview} disabled={state === 'loading'}>
-        {state === 'loading' ? 'Generating short English review…' : state === 'unavailable' ? 'Try again' : '✦ Generate Short English Review'}
+        {state === 'loading' ? 'Jarvis likh raha hai…' : state === 'unavailable' ? 'Try again' : '✦ Jarvis review likho'}
       </button>
     </section>
   );

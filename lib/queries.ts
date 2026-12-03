@@ -18,6 +18,7 @@ export type PosterTitle = {
   backdrop?: string;
   reviewCount: number;
   likes: number;
+  addedAt?: string;
   communityScore: number | null;
   trailerEn?: string | null;
   trailerHi?: string | null;
@@ -32,6 +33,7 @@ const titleSelect = {
   runtime: true,
   poster: true,
   imdbId: true,
+  createdAt: true,
   backdrop: true,
   overview: true,
   genres: true,
@@ -61,14 +63,15 @@ function mapTitle(t: any): PosterTitle {
     tmdbScore: t.tmdbScore ?? null,
     reviewCount: t._count?.reviews ?? 0,
     likes: t._count?.likes ?? 0,
+    addedAt: t.createdAt ? new Date(t.createdAt).toISOString() : undefined,
     communityScore: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
     trailerEn: (t as any).trailerEn ?? null,
     trailerHi: (t as any).trailerHi ?? null
   };
 }
 
-export async function getCatalogue(opts: { q?: string; genre?: string; sort?: string; take?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}) {
-  const { q, genre, sort = 'trending', take = 60, mediaType = 'all' } = opts;
+export async function getCatalogue(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}) {
+  const { q, genre, sort = 'trending', take = 60, skip = 0, mediaType = 'all' } = opts;
   const where: any = { status: 'PUBLISHED' };
   if (mediaType !== 'all') where.mediaType = mediaType;
   if (q) {
@@ -79,18 +82,88 @@ export async function getCatalogue(opts: { q?: string; genre?: string; sort?: st
   if (genre && genre !== 'All') list = list.filter((t) => t.genres.some((g) => g.toLowerCase() === genre.toLowerCase()));
   const by: Record<string, (a: PosterTitle, b: PosterTitle) => number> = {
     trending: (a, b) => b.likes * 2 + b.reviewCount * 3 - (a.likes * 2 + a.reviewCount * 3),
-    newest: (a, b) => b.year - a.year,
+    // "Newest" ka matlab: catalogue mein sabse pehle aaya (sync/import ka time).
+    // Release year sort se naya imported title purane 2027-release ke neeche chhup jaata tha.
+    newest: (a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0) || b.year - a.year,
     rating: (a, b) => (b.communityScore ?? b.imdbRating ?? 0) - (a.communityScore ?? a.imdbRating ?? 0),
     title: (a, b) => a.title.localeCompare(b.title)
   };
   list.sort(by[sort] ?? by.trending);
-  return list.slice(0, take);
+  return list.slice(Math.max(0, skip), Math.max(0, skip) + take);
+}
+
+/** Ek hi DB pass mein page + total — pagination ke liye (duplicate query se bacho). */
+export async function getCataloguePage(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}) {
+  const { q, genre, sort = 'trending', take = 48, skip = 0, mediaType = 'all' } = opts;
+  const where: any = { status: 'PUBLISHED' };
+  if (mediaType !== 'all') where.mediaType = mediaType;
+  if (q) {
+    where.OR = [{ title: { contains: q, mode: 'insensitive' } }, { overview: { contains: q, mode: 'insensitive' } }, { director: { contains: q, mode: 'insensitive' } }];
+  }
+  const rows = await prisma.title.findMany({ where, select: titleSelect });
+  let list = rows.map(mapTitle);
+  if (genre && genre !== 'All') list = list.filter((t) => t.genres.some((g) => g.toLowerCase() === genre.toLowerCase()));
+  const by: Record<string, (a: PosterTitle, b: PosterTitle) => number> = {
+    trending: (a, b) => b.likes * 2 + b.reviewCount * 3 - (a.likes * 2 + a.reviewCount * 3),
+    newest: (a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0) || b.year - a.year,
+    rating: (a, b) => (b.communityScore ?? b.imdbRating ?? 0) - (a.communityScore ?? a.imdbRating ?? 0),
+    title: (a, b) => a.title.localeCompare(b.title)
+  };
+  list.sort(by[sort] ?? by.trending);
+  const total = list.length;
+  const page = list.slice(Math.max(0, skip), Math.max(0, skip) + take);
+  return { page, total, hasMore: skip + page.length < total };
+}
+
+/**
+ * Home page ka poora data — ek hi table scan.
+ *
+ * Pehle home `getCatalogue` ko do baar (trending + newest), `getFeatured` aur
+ * `getGenres` ko bhi alag-alag call karta tha: 4 queries, aur do baar poore
+ * 266 rows + unke review ratings. Yahi "site bahut heavy hai" ki asli wajah thi.
+ * Ab ek findMany se hero/rails/genres/tv sab nikal aate hain.
+ */
+export async function getHomeData() {
+  const [featured, rows] = await Promise.all([
+    prisma.title.findFirst({
+      where: { status: 'PUBLISHED' },
+      orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
+      select: { ...titleSelect, backdrop: true, overview: true, director: true, cast: true }
+    }),
+    prisma.title.findMany({ where: { status: 'PUBLISHED' }, select: titleSelect })
+  ]);
+
+  const all = rows.map(mapTitle);
+  const trending = [...all]
+    .sort((a, b) => (b.likes * 2 + b.reviewCount * 3) - (a.likes * 2 + a.reviewCount * 3))
+    .slice(0, 16);
+  const newest = [...all]
+    .sort((a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0) || b.year - a.year)
+    .slice(0, 12);
+  const series = [...all]
+    .filter((title) => title.mediaType === 'tv')
+    .sort((a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0) || b.year - a.year)
+    .slice(0, 12);
+
+  const genres = [...new Set(all.flatMap((title) => title.genres))].sort();
+
+  const hero = featured
+    ? {
+        ...mapTitle(featured),
+        backdrop: (featured as any).backdrop as string,
+        overview: (featured as any).overview as string,
+        director: (featured as any).director as string | null,
+        cast: parseList<{ name: string; role: string }>((featured as any).cast)
+      }
+    : null;
+
+  return { hero, trending, newest, series, genres, total: all.length };
 }
 
 export async function getFeatured() {
   const row = await prisma.title.findFirst({
     where: { status: 'PUBLISHED' },
-    orderBy: [{ featured: 'desc' }, { createdAt: 'asc' }],
+    orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
     select: { ...titleSelect, backdrop: true, overview: true, director: true, cast: true }
   });
   if (!row) return null;

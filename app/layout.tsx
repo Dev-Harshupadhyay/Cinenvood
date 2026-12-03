@@ -99,6 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <p className="faint" style={{ fontSize: 13, maxWidth: 300, lineHeight: 1.7 }}>
                   Cinematic discovery, community verdicts aur honest reviews — ek hi jagah. Movies are art; yahan uspe baat hoti hai, files share nahi hoti.
                 </p>
+                <Link href="/help" className="footer-help-link">Help &amp; legal</Link>
               </div>
               <div>
                 <h4>Explore</h4>
@@ -116,15 +117,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div>
                 <h4>About</h4>
                 <Link href="/about">How it works</Link>
-                <Link href="/about#who">Who it&apos;s for</Link>
-                <Link href="/faq">FAQ</Link>
                 <Link href="/support">Support the dev</Link>
-                <Link href="/legal">Legal &amp; DMCA</Link>
+                <Link href="/help" className="footer-help-link">Help &amp; legal</Link>
                 <Link href="/admin">Admin</Link>
               </div>
             </div>
             <div className="footer-bottom">
-              <span>© {new Date().getFullYear()} CINE·MOOD · reviews only, no downloads</span>
+              <span>
+                © {new Date().getFullYear()} CINEVOOD · All rights reserved · Harsh
+              </span>
               <span>Next.js · Prisma · Auth.js · TMDB + IMDbio metadata</span>
             </div>
           </div>

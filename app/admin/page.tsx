@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import AdminButton from '@/components/AdminButton';
 import TmdbImport from '@/components/TmdbImport';
+import TmdbSync from '@/components/TmdbSync';
+import JarvisBackfill from '@/components/JarvisBackfill';
 import EditorialEditor from '@/components/EditorialEditor';
 import { requireAdmin } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
@@ -183,7 +185,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </div>
           <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--line)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <a href="/support" className="btn btn-sm btn-primary" style={{ flex: 1, justifyContent: 'center' }}>Support</a>
-            <a href="/faq" className="btn btn-sm btn-ghost" style={{ flex: 1, justifyContent: 'center' }}>FAQ</a>
+            <a href="/help" className="btn btn-sm btn-ghost" style={{ flex: 1, justifyContent: 'center' }}>Help</a>
           </div>
         </div>
       </aside>
@@ -644,7 +646,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         {tab === 'editorial' ? <EditorialEditor titles={titleOptions} rows={editorialRows} /> : null}
 
-        {tab === 'import' ? <TmdbImport configured={tmdbConfigured()} /> : null}
+        {tab === 'import' ? (
+          <>
+            <TmdbSync configured={tmdbConfigured()} />
+            <TmdbImport configured={tmdbConfigured()} />
+          </>
+        ) : null}
+
+        {tab === 'editorial' ? <JarvisBackfill geminiReady={Boolean(process.env.GEMINI_API_KEY?.trim())} /> : null}
       </div>
     </div>
   );
