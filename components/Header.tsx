@@ -7,6 +7,7 @@ import SearchBox from './SearchBox';
 import ThemeSwitcher from './ThemeSwitcher';
 import LangSwitcher from './LangSwitcher';
 import UserMenu from './UserMenu';
+import MobileMenu from './MobileMenu';
 
 export default async function Header() {
   const [sessionUser, lang] = await Promise.all([getSessionUser(), getLang()]);
@@ -26,6 +27,7 @@ export default async function Header() {
         </Link>
         <NavLinks items={items} />
         <SearchBox placeholder={t(lang, 'search')} />
+        <MobileMenu items={items} />
         <div className="header-right">
           <Link href="/about" className="header-about" title={t(lang, 'aboutSite')}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

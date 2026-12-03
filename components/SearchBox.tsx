@@ -25,6 +25,8 @@ export default function SearchBox({ placeholder = 'Search movies, series…' }: 
   const [activeIndex, setActiveIndex] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const lastQuery = useRef('');
   const router = useRouter();
 
   useEffect(() => {
@@ -38,6 +40,8 @@ export default function SearchBox({ placeholder = 'Search movies, series…' }: 
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) {
+      activeRequest.current?.abort();
+      lastQuery.current = '';
       setItems([]);
       setOpen(false);
       setLoading(false);
@@ -45,7 +49,13 @@ export default function SearchBox({ placeholder = 'Search movies, series…' }: 
       return;
     }
 
+    if (lastQuery.current === term) return;
+    lastQuery.current = term;
+
+    // Purani request cancel karo — warna do responses race karke duplicate list bana dete hain.
+    activeRequest.current?.abort();
     const ctrl = new AbortController();
+    activeRequest.current = ctrl;
     setItems([]);
     setLoading(true);
     setOpen(true);
@@ -59,7 +69,7 @@ export default function SearchBox({ placeholder = 'Search movies, series…' }: 
           cache: 'no-store'
         });
         const data = res.ok ? await res.json() : { results: [] };
-        if (!ctrl.signal.aborted) setItems(Array.isArray(data.results) ? data.results : []);
+        if (!ctrl.signal.aborted) setItems(dedupe(Array.isArray(data.results) ? data.results : []));
       } catch {
         // Network/API hiccups degrade to the same calm empty state; never throw into the header.
         if (!ctrl.signal.aborted) setItems([]);
@@ -73,6 +83,19 @@ export default function SearchBox({ placeholder = 'Search movies, series…' }: 
       ctrl.abort();
     };
   }, [q]);
+
+  /** Same title kabhi do baar na dikhe — source (catalogue/imdb/tmdb) ke base par. */
+  function dedupe(list: Item[]): Item[] {
+    const seen = new Set<string>();
+    const out: Item[] = [];
+    for (const item of list) {
+      const key = `${item.mediaType}:${item.title.trim().toLowerCase()}:${item.year || ''}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+    }
+    return out;
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

@@ -55,7 +55,14 @@ export async function GET(req: Request) {
     console.warn('[poster-fallback] lookup failed:', error instanceof Error ? error.message : 'unknown');
   }
 
+  // Null result ko cache mat karo — warna ek network blip 1 ghante tak
+  // "thumbnail unavailable" serve karta rehta hai.
+  const cacheable = Boolean(coverUrl);
   return NextResponse.json({ coverUrl }, {
-    headers: { 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' }
+    headers: {
+      'Cache-Control': cacheable
+        ? 'public, s-maxage=86400, stale-while-revalidate=604800'
+        : 'no-store, max-age=0'
+    }
   });
 }

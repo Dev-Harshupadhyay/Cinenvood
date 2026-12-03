@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/session';
 import { fetchTitle, slugify, tmdbConfigured } from '@/lib/tmdb';
+import { imgUrl } from '@/lib/tmdb-proxy';
 
 const schema = z.object({ id: z.number().int().positive(), mediaType: z.enum(['movie', 'tv']).default('movie') });
 
@@ -24,6 +25,9 @@ export async function POST(req: Request) {
     if (clash) slug = `${slug}-${details.tmdbId}`;
   }
 
+  // Posters browser se seedha image.tmdb.org hit na karein (ISP block) — /api/img relay use karo.
+  const poster = imgUrl(details.poster, 'w500');
+  const backdrop = imgUrl(details.backdrop, 'w1280');
   const title = await prisma.title.upsert({
     where: { tmdbId: details.tmdbId },
     update: {
@@ -32,12 +36,13 @@ export async function POST(req: Request) {
       year: details.year,
       runtime: details.runtime,
       overview: details.overview,
-      poster: details.poster,
-      backdrop: details.backdrop || details.poster,
+      poster,
+      backdrop,
       genres: JSON.stringify(details.genres),
       director: details.director,
       cast: JSON.stringify(details.cast),
-      imdbRating: details.imdbRating
+      imdbRating: details.imdbRating,
+      tmdbScore: details.imdbRating
     },
     create: {
       tmdbId: details.tmdbId,
@@ -47,12 +52,13 @@ export async function POST(req: Request) {
       year: details.year,
       runtime: details.runtime,
       overview: details.overview,
-      poster: details.poster,
-      backdrop: details.backdrop || details.poster,
+      poster,
+      backdrop,
       genres: JSON.stringify(details.genres),
       director: details.director,
       cast: JSON.stringify(details.cast),
-      imdbRating: details.imdbRating
+      imdbRating: details.imdbRating,
+      tmdbScore: details.imdbRating
     }
   });
 

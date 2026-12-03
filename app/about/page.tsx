@@ -142,8 +142,8 @@ export default function AboutPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-          <Link href="/faq" className="btn btn-sm btn-ghost">FAQ</Link>
-          <Link href="/legal" className="btn btn-sm btn-ghost">Legal &amp; DMCA</Link>
+          <Link href="/help" className="btn btn-sm btn-ghost">Help &amp; legal</Link>
+          
           <Link href="/reviews" className="btn btn-sm btn-ghost">Read the reviews</Link>
         </div>
       </section>

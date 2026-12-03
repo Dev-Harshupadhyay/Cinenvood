@@ -44,8 +44,14 @@ export async function POST(req: Request) {
    * If GEMINI_API_KEY is missing (or the call fails) the review simply keeps
    * showing the original text in both editions.
    */
+  /**
+   * Doosri edition hamesha banao — Hinglish review ka English copy, aur
+   * English review ka Hinglish copy. Translation fail ho to bhi review
+   * original text se hi dikhta rahega.
+   * `await` isliye ki publish ke turant baad dono editions DB mein hon.
+   */
   let translated = false;
-  if (translationEnabled && body.trim().length > 24) {
+  if (translationEnabled && body.trim().length > 12) {
     try {
       const target = sourceLang === 'en' ? 'hinglish' : 'en';
       const out = await translateReview({ headline, body, target });
@@ -54,8 +60,8 @@ export async function POST(req: Request) {
           where: { id: review.id },
           data:
             target === 'en'
-              ? { bodyEn: out.body, headlineEn: out.headline ?? undefined, bodyHi: null, headlineHi: null }
-              : { bodyHi: out.body, headlineHi: out.headline ?? undefined, bodyEn: null, headlineEn: null }
+              ? { bodyEn: out.body, headlineEn: out.headline ?? headline ?? undefined }
+              : { bodyHi: out.body, headlineHi: out.headline ?? headline ?? undefined }
         });
         translated = true;
       }

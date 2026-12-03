@@ -2,22 +2,29 @@ import { getLang } from '@/lib/i18n-server';
 import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import PosterCard from '@/components/PosterCard';
-import { getCatalogue, getFeatured, getGenres, type PosterTitle } from '@/lib/queries';
+import { getHomeData } from '@/lib/queries';
 import { formatRuntime } from '@/lib/format';
 import DataBanner from '@/components/DataBanner';
 import TrailerModal from '@/components/TrailerModal';
 import PosterImage from '@/components/PosterImage';
 import { settleAll } from '@/lib/safe';
 
+// Home ka data DB se aata hai; auto-sync cron naye titles DB mein daalta hai,
+// isliye har 5 minute mein revalidate — deploy ke bina bhi rail fresh rehti hai.
+export const revalidate = 300;
+
 export default async function HomePage() {
   const settled = await settleAll(
-    [getFeatured(), getGenres(), getCatalogue({ take: 100, sort: 'trending' }), getCatalogue({ take: 100, sort: 'newest' }), getLang()],
-    [null, [], [], [], 'en']
+    [
+      getHomeData(),
+      getLang()
+    ],
+    [{ hero: null, trending: [], newest: [], series: [], genres: [], total: 0 }, 'en']
   );
-  const [featured, genres, catalogue, newest, lang] = settled.data;
-  const hero = featured ?? catalogue[0] ?? null;
-  const trending: PosterTitle[] = catalogue.slice(0, 16);
-  const fresh: PosterTitle[] = newest.slice(0, 12);
+  const [home, lang] = settled.data;
+  const { genres, trending, series: tvOnly, newest } = home;
+  const hero = home.hero ?? trending[0] ?? null;
+  const fresh = newest;
 
   return (
     <>
@@ -84,6 +91,26 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {tvOnly.length ? (
+        <section className="section home-poster-section" style={{ paddingTop: 4 }}>
+          <div className="container">
+            <div className="section-head">
+              <div>
+                <div className="eyebrow">Webseries</div>
+                <h2>Series on air</h2>
+                <p className="sub">Abhi chal rahe shows — TMDB se auto-synced.</p>
+              </div>
+              <Link href="/movies?type=tv&sort=newest" className="link-more">All series →</Link>
+            </div>
+            <div className="rail">
+              <div className="rail-track">
+                {tvOnly.map((title, index) => <PosterCard key={title.id} title={title} priority={false} posterOnly />)}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="section home-poster-section" style={{ paddingTop: 4 }}>
         <div className="container">

@@ -81,7 +81,7 @@ export default function SupportPage() {
           chala jaata hai.
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-          <Link href="/faq" className="btn btn-sm">Read the FAQ</Link>
+          <Link href="/help" className="btn btn-sm">Help &amp; legal</Link>
           <Link href="/about#dev" className="btn btn-sm btn-ghost">About the developer</Link>
           <Link href="/reviews" className="btn btn-sm btn-ghost">Read a review instead</Link>
         </div>

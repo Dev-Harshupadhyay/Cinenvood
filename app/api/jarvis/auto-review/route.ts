@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getImdbReviews, getImdbTitle, imdbTitleNamesMatch, searchImdbTitles } from '@/lib/imdbio';
 import { generateAutoJarvisReviewOnce, imdbTitleFields } from '@/lib/jarvis-auto-review';
+import { JARVIS_AUTHOR, JARVIS_SOURCE_LANG, JARVIS_LEGACY_SOURCE_LANGS } from '@/lib/jarvis-rulebook';
 import { clientIp, LIMITS, rateLimit } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -118,21 +119,21 @@ async function getOwnerContext() {
   const owner = email ? await prisma.user.findUnique({ where: { email }, select: { id: true, name: true } }) : null;
   const personalSamples = owner ? await prisma.review.findMany({
     where: { userId: owner.id, status: 'PUBLISHED', spoiler: false, editorial: false, body: { not: '' } },
-    orderBy: { createdAt: 'desc' }, take: 5,
+    orderBy: { createdAt: 'desc' }, take: 6,
     select: { headline: true, body: true, sourceLang: true }
   }) : [];
   const names = [...new Set(['CiNEMAsFLiX', owner?.name].filter((name): name is string => Boolean(name)))];
-  const editorialSamples = personalSamples.length >= 5 || names.length === 0 ? [] : await prisma.review.findMany({
+  const editorialSamples = personalSamples.length >= 6 || names.length === 0 ? [] : await prisma.review.findMany({
     where: { editorial: true, status: 'PUBLISHED', spoiler: false, authorName: { in: names }, body: { not: '' } },
-    orderBy: { createdAt: 'desc' }, take: 5 - personalSamples.length,
+    orderBy: { createdAt: 'desc' }, take: 6 - personalSamples.length,
     select: { headline: true, body: true, sourceLang: true }
   });
-  return { samples: [...personalSamples, ...editorialSamples].slice(0, 5) };
+  return { samples: [...personalSamples, ...editorialSamples].slice(0, 6) };
 }
 
 async function getJarvisRecord(titleId: string): Promise<JarvisRecord | null> {
   return prisma.review.findFirst({
-    where: { titleId, status: 'PUBLISHED', editorial: true, authorName: 'Jarvis', sourceLang: { in: ['jarvis-auto-en-v3', 'jarvis-auto-v2'] } },
+    where: { titleId, status: 'PUBLISHED', editorial: true, authorName: JARVIS_AUTHOR, sourceLang: { in: JARVIS_LEGACY_SOURCE_LANGS } },
     orderBy: { createdAt: 'desc' },
     select: { id: true, rating: true, headline: true, body: true, headlineHi: true, bodyHi: true, headlineEn: true, bodyEn: true, createdAt: true }
   });
@@ -180,12 +181,12 @@ export async function POST(req: Request) {
     const saved = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${imdb.imdbId}, 0))`;
       const prior = await tx.review.findFirst({
-        where: { titleId, status: 'PUBLISHED', editorial: true, authorName: 'Jarvis', sourceLang: { in: ['jarvis-auto-en-v3', 'jarvis-auto-v2'] } },
+        where: { titleId, status: 'PUBLISHED', editorial: true, authorName: JARVIS_AUTHOR, sourceLang: { in: JARVIS_LEGACY_SOURCE_LANGS } },
         select: { id: true, rating: true, headline: true, body: true, headlineHi: true, bodyHi: true, headlineEn: true, bodyEn: true, createdAt: true }
       });
       if (prior) return { kind: 'review' as const, review: prior, created: false };
       const legacy = await tx.review.findFirst({
-        where: { titleId, status: 'PUBLISHED', editorial: true, authorName: 'Jarvis', sourceLang: 'jarvis-auto' },
+        where: { titleId, status: 'PUBLISHED', editorial: true, authorName: JARVIS_AUTHOR, sourceLang: { in: ['jarvis-auto', 'jarvis-auto-v2', 'jarvis-auto-en-v3'] } },
         select: { id: true }
       });
       if (legacy) {
@@ -195,11 +196,11 @@ export async function POST(req: Request) {
             rating: draft.rating,
             headline: draft.headlineEn,
             body: draft.bodyEn,
-            headlineHi: null,
-            bodyHi: null,
+            headlineHi: draft.headlineHi,
+            bodyHi: draft.bodyHi,
             headlineEn: draft.headlineEn,
             bodyEn: draft.bodyEn,
-            sourceLang: 'jarvis-auto-en-v3'
+            sourceLang: JARVIS_SOURCE_LANG
           },
           select: { id: true, rating: true, headline: true, body: true, headlineHi: true, bodyHi: true, headlineEn: true, bodyEn: true, createdAt: true }
         });
@@ -211,13 +212,13 @@ export async function POST(req: Request) {
           rating: draft.rating,
           headline: draft.headlineEn,
           body: draft.bodyEn,
-          headlineHi: null,
-          bodyHi: null,
+          headlineHi: draft.headlineHi,
+          bodyHi: draft.bodyHi,
           headlineEn: draft.headlineEn,
           bodyEn: draft.bodyEn,
-          sourceLang: 'jarvis-auto-en-v3',
+          sourceLang: JARVIS_SOURCE_LANG,
           editorial: true,
-          authorName: 'Jarvis',
+          authorName: JARVIS_AUTHOR,
           status: 'PUBLISHED',
           spoiler: false,
           featured: false,
@@ -229,7 +230,7 @@ export async function POST(req: Request) {
     });
 
     const sourceLabel = imdbReviews.some((item) => item.spoiler === false) ? 'IMDbio metadata and public non-spoiler reviews' : 'IMDbio metadata only; no non-spoiler public review evidence';
-    return NextResponse.json({ status: 'ready', cached: !saved.created, review: saved.review, imdbRating: imdb.rating, sources: sourceLabel }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ status: 'ready', cached: !saved.created, review: saved.review, imdbRating: imdb.rating, sources: sourceLabel, editions: ['hinglish', 'english'] }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[jarvis-auto-review]', error instanceof Error ? error.message : 'unknown');
     return NextResponse.json({ status: 'unavailable', error: 'Jarvis review is temporarily unavailable.' }, { status: 503 });

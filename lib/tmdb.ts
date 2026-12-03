@@ -157,6 +157,41 @@ export async function trendingTitles() {
   return (data?.results ?? []).filter((item) => item.media_type === 'movie' || item.media_type === 'tv');
 }
 
+export type FeedKind = 'trending' | 'now_playing' | 'upcoming' | 'on_the_air' | 'popular_tv';
+
+/** Global discover feeds used by the auto-sync job. Each call is a single TMDB page. */
+export async function discoverFeed(kind: FeedKind, page = 1): Promise<TmdbSearchItem[]> {
+  const routes: Record<FeedKind, { path: string; mediaType: MediaType }> = {
+    trending: { path: '/trending/all/week', mediaType: 'movie' },
+    now_playing: { path: '/movie/now_playing', mediaType: 'movie' },
+    upcoming: { path: '/movie/upcoming', mediaType: 'movie' },
+    on_the_air: { path: '/tv/on_the_air', mediaType: 'tv' },
+    popular_tv: { path: '/tv/popular', mediaType: 'tv' }
+  };
+  const route = routes[kind];
+  const data = await tmdbFetch<{ results?: TmdbSearchItem[] }>(route.path, { language: 'en-US', page: String(page) }, 600);
+  const rows = data?.results ?? [];
+  return rows
+    .map((item) => ({ ...item, media_type: item.media_type ?? route.mediaType }))
+    .filter((item) => item.media_type === 'movie' || item.media_type === 'tv');
+}
+
+/** Merge several feeds, de-duplicated by mediaType+id, keeping the given order. */
+export async function collectFeeds(kinds: FeedKind[], pages = 1): Promise<TmdbSearchItem[]> {
+  const batches = await Promise.all(
+    kinds.flatMap((kind) => Array.from({ length: pages }, (_, index) => discoverFeed(kind, index + 1)))
+  );
+  const seen = new Set<string>();
+  const merged: TmdbSearchItem[] = [];
+  for (const item of batches.flat()) {
+    const key = `${item.media_type}:${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged;
+}
+
 /** Fetch YouTube-hosted trailer/teaser IDs already associated with a TMDB title. */
 export async function fetchTitleVideos(id: number, mediaType: MediaType = 'movie', language = 'en-US') {
   if (!Number.isSafeInteger(id) || id <= 0) return [] as TmdbVideo[];
