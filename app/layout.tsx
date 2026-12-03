@@ -124,7 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
             <div className="footer-bottom">
               <span>
-                © {new Date().getFullYear()} CINE·MOOD · reviews only, no downloads · made by{' '}
+                © {new Date().getFullYear()} CINEVOOD · All rights reserved ·{' '}
                 <a
                   href="https://nmct-studio.vercel.app"
                   target="_blank"
