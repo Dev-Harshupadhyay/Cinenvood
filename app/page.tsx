@@ -14,13 +14,17 @@ import { settleAll } from '@/lib/safe';
 export const revalidate = 300;
 
 export default async function HomePage() {
-  const settled = await settleAll(
-    [
-      getHomeData(),
-      getLang()
-    ],
-    [{ hero: null, trending: [], newest: [], series: [], genres: [], total: 0 }, 'en']
-  );
+  // Fallback object ka shape getHomeData() se exactly match hona chahiye,
+  // warna settleAll ka tuple type toot jaata hai (aur build par implicit-any).
+  const emptyHome: Awaited<ReturnType<typeof getHomeData>> = {
+    hero: null,
+    trending: [],
+    newest: [],
+    series: [],
+    genres: [],
+    total: 0
+  };
+  const settled = await settleAll([getHomeData(), getLang()], [emptyHome, 'en']);
   const [home, lang] = settled.data;
   const { genres, trending, series: tvOnly, newest } = home;
   const hero = home.hero ?? trending[0] ?? null;

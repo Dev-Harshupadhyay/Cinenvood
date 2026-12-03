@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { parseList } from '@/lib/format';
-import { withAuthor, withAuthors } from '@/lib/reviews';
+import { withAuthor, withAuthors, type Authored } from '@/lib/reviews';
 
 export type PosterTitle = {
   id: string;
@@ -22,6 +22,110 @@ export type PosterTitle = {
   communityScore: number | null;
   trailerEn?: string | null;
   trailerHi?: string | null;
+};
+
+/* ── Row types (schema.prisma se) ──────────────────────────────────────
+ * Explicit shapes zaroori hain: `withAuthors()` / `withViewerLikes()` generic
+ * hain, aur jab Prisma ka inferred row type kisi wajah se `any` ban jaye to
+ * callback params implicit-`any` ho jaate hain aur `next build` type-check
+ * fail karta hai. Yahan contract likha hua hai, isliye build deterministic hai.
+ */
+export type TitleRow = {
+  id: string;
+  slug: string;
+  tmdbId: number | null;
+  mediaType: string;
+  title: string;
+  year: number;
+  runtime: number;
+  overview: string;
+  poster: string;
+  backdrop: string;
+  genres: string;
+  director: string | null;
+  cast: string | null;
+  tmdbScore: number | null;
+  imdbRating: number | null;
+  imdbId: string | null;
+  rtRating: number | null;
+  metascore: number | null;
+  imdbVotes: number | null;
+  trailerEn: string | null;
+  trailerHi: string | null;
+  featured: boolean;
+  status: string;
+  createdAt: Date;
+};
+
+/** Card/rail ke liye chhota title shape (index queries isi ko select karti hain). */
+export type TitleCardRow = Pick<TitleRow, 'id' | 'slug' | 'title' | 'year' | 'poster' | 'mediaType' | 'imdbId'> & {
+  imdbRating?: number | null;
+};
+
+export type ReviewRow = {
+  id: string;
+  rating: number;
+  headline: string | null;
+  body: string;
+  headlineEn: string | null;
+  bodyEn: string | null;
+  headlineHi: string | null;
+  bodyHi: string | null;
+  sourceLang: string | null;
+  spoiler: boolean;
+  featured: boolean;
+  homeSpot: boolean;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  userId: string | null;
+  authorName: string | null;
+  editorial: boolean;
+  titleId: string;
+  user: ReviewAuthorRow | null;
+  title: TitleCardRow;
+  _count: { likes: number; comments: number };
+};
+
+/** Prisma select ka user shape (role yahan string aata hai, enum nahi). */
+export type ReviewAuthorRow = {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+  role?: string | null;
+  bio?: string | null;
+};
+
+export type CommentRow = {
+  id: string;
+  body: string;
+  status: string;
+  createdAt: Date;
+  userId: string;
+  reviewId: string;
+  user: ReviewAuthorRow;
+};
+
+/** Title detail page ka poora hydrated shape (reviews + parsed genres/cast). */
+export type TitleDetail = Omit<TitleRow, 'genres' | 'cast'> & {
+  genres: string[];
+  cast: { name: string; role: string }[];
+  reviews: Authored<ReviewRow>[];
+  _count: { likes: number };
+  communityReviewCount: number;
+  communityScore: number | null;
+  ratingBuckets: { rating: number; count: number }[];
+};
+
+/** Home page ka poora payload — explicit type taaki consumers ko `any` na mile. */
+export type HomeData = {
+  hero: (PosterTitle & { backdrop: string; overview: string; director: string | null; cast: { name: string; role: string }[] }) | null;
+  trending: PosterTitle[];
+  newest: PosterTitle[];
+  series: PosterTitle[];
+  genres: string[];
+  total: number;
 };
 
 const titleSelect = {
@@ -70,7 +174,7 @@ function mapTitle(t: any): PosterTitle {
   };
 }
 
-export async function getCatalogue(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}) {
+export async function getCatalogue(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}): Promise<PosterTitle[]> {
   const { q, genre, sort = 'trending', take = 60, skip = 0, mediaType = 'all' } = opts;
   const where: any = { status: 'PUBLISHED' };
   if (mediaType !== 'all') where.mediaType = mediaType;
@@ -93,7 +197,7 @@ export async function getCatalogue(opts: { q?: string; genre?: string; sort?: st
 }
 
 /** Ek hi DB pass mein page + total — pagination ke liye (duplicate query se bacho). */
-export async function getCataloguePage(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}) {
+export async function getCataloguePage(opts: { q?: string; genre?: string; sort?: string; take?: number; skip?: number; mediaType?: 'movie' | 'tv' | 'all' } = {}): Promise<{ page: PosterTitle[]; total: number; hasMore: boolean }> {
   const { q, genre, sort = 'trending', take = 48, skip = 0, mediaType = 'all' } = opts;
   const where: any = { status: 'PUBLISHED' };
   if (mediaType !== 'all') where.mediaType = mediaType;
@@ -123,7 +227,7 @@ export async function getCataloguePage(opts: { q?: string; genre?: string; sort?
  * 266 rows + unke review ratings. Yahi "site bahut heavy hai" ki asli wajah thi.
  * Ab ek findMany se hero/rails/genres/tv sab nikal aate hain.
  */
-export async function getHomeData() {
+export async function getHomeData(): Promise<HomeData> {
   const [featured, rows] = await Promise.all([
     prisma.title.findFirst({
       where: { status: 'PUBLISHED' },
@@ -145,13 +249,15 @@ export async function getHomeData() {
     .sort((a, b) => (Date.parse(b.addedAt ?? '') || 0) - (Date.parse(a.addedAt ?? '') || 0) || b.year - a.year)
     .slice(0, 12);
 
-  const genres = [...new Set(all.flatMap((title) => title.genres))].sort();
+  const genreSet = new Set<string>();
+  for (const title of all) for (const g of title.genres) genreSet.add(g);
+  const genres = [...genreSet].sort();
 
   const hero = featured
     ? {
         ...mapTitle(featured),
-        backdrop: (featured as any).backdrop as string,
-        overview: (featured as any).overview as string,
+        backdrop: ((featured as any).backdrop as string) ?? '',
+        overview: ((featured as any).overview as string) ?? '',
         director: (featured as any).director as string | null,
         cast: parseList<{ name: string; role: string }>((featured as any).cast)
       }
@@ -170,7 +276,7 @@ export async function getFeatured() {
   return { ...mapTitle(row), backdrop: (row as any).backdrop, overview: (row as any).overview, director: (row as any).director, cast: parseList<{ name: string; role: string }>((row as any).cast) };
 }
 
-export async function getTitleBySlug(slug: string) {
+export async function getTitleBySlug(slug: string): Promise<TitleDetail | null> {
   const row = await prisma.title.findUnique({
     where: { slug },
     include: {
@@ -186,10 +292,11 @@ export async function getTitleBySlug(slug: string) {
     }
   });
   if (!row) return null;
-  const communityRatings = row.reviews.filter((review) => !review.editorial).map((review) => review.rating);
+  const reviewRows = row.reviews as ReviewRow[];
+  const communityRatings: number[] = reviewRows.filter((review) => !review.editorial).map((review) => review.rating);
   return {
     ...row,
-    reviews: withAuthors(row.reviews) as typeof row.reviews,
+    reviews: withAuthors(reviewRows) as Authored<ReviewRow>[],
     genres: parseList<string>(row.genres),
     cast: parseList<{ name: string; role: string }>(row.cast),
     communityReviewCount: communityRatings.length,
@@ -208,7 +315,7 @@ export async function withViewerLikes<T extends { id: string }>(reviews: T[], vi
   return reviews.map((r) => ({ ...r, likedByViewer: set.has(r.id) }));
 }
 
-export async function getLatestReviews(take = 6, opts: { excludeTitleId?: string; userId?: string } = {}) {
+export async function getLatestReviews(take = 6, opts: { excludeTitleId?: string; userId?: string } = {}): Promise<Authored<ReviewRow>[]> {
   const rows = await prisma.review.findMany({
     where: {
       status: 'PUBLISHED',
@@ -224,10 +331,10 @@ export async function getLatestReviews(take = 6, opts: { excludeTitleId?: string
       _count: { select: { likes: true, comments: true } }
     }
   });
-  return withAuthors(rows);
+  return withAuthors(rows as ReviewRow[]) as Authored<ReviewRow>[];
 }
 
-export async function getTopReviews(take = 5) {
+export async function getTopReviews(take = 5): Promise<Authored<ReviewRow>[]> {
   const rows = await prisma.review.findMany({
     where: { status: 'PUBLISHED', OR: [{ sourceLang: null }, { sourceLang: { notIn: ['jarvis-auto', 'jarvis-auto-v2'] } }] },
     orderBy: [{ homeSpot: 'desc' }, { editorial: 'desc' }, { featured: 'desc' }, { likes: { _count: 'desc' } }, { createdAt: 'desc' }],
@@ -238,10 +345,17 @@ export async function getTopReviews(take = 5) {
       _count: { select: { likes: true, comments: true } }
     }
   });
-  return withAuthors(rows);
+  return withAuthors(rows as ReviewRow[]) as Authored<ReviewRow>[];
 }
 
-export async function getReview(id: string) {
+export type ReviewDetailRow = Omit<ReviewRow, 'title' | '_count'> & {
+  title: TitleCardRow;
+  user: ReviewAuthorRow | null;
+  comments: CommentRow[];
+  _count: { likes: number };
+};
+
+export async function getReview(id: string): Promise<Authored<ReviewDetailRow> | null> {
   const row = await prisma.review.findUnique({
     where: { id },
     include: {
@@ -257,12 +371,12 @@ export async function getReview(id: string) {
   });
   if (!row) return null;
   return {
-    ...withAuthor(row),
-    comments: row.comments.map((c) => ({ ...c, user: { ...c.user, role: (c.user.role ?? 'USER') as 'USER' | 'ADMIN' } }))
+    ...(withAuthor(row as ReviewDetailRow) as Authored<ReviewDetailRow>),
+    comments: (row.comments as CommentRow[]).map((c) => ({ ...c, user: { ...c.user, role: (c.user.role ?? 'USER') as 'USER' | 'ADMIN' } }))
   };
 }
 
-export async function getGenres() {
+export async function getGenres(): Promise<string[]> {
   const rows = await prisma.title.findMany({ where: { status: 'PUBLISHED' }, select: { genres: true } });
   const set = new Set<string>();
   rows.forEach((r) => parseList<string>(r.genres).forEach((g) => set.add(g)));
@@ -281,7 +395,7 @@ export async function getPlatformStats() {
   return { users, titles, reviews, comments, likes, watchlists };
 }
 
-export async function getTopMembers(take = 5) {
+export async function getTopMembers(take = 5): Promise<(ReviewAuthorRow & { _count: { reviews: number } })[]> {
   const users = await prisma.user.findMany({
     take,
     include: { _count: { select: { reviews: true } } },

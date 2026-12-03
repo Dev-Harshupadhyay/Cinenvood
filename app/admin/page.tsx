@@ -83,7 +83,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             orderBy: { createdAt: 'desc' },
             include: { title: { select: { id: true, title: true, year: true } } }
           })
-        ).map((r) => ({
+        ).map((r: { id: string; rating: number; headline: string | null; body: string; headlineEn: string | null; bodyEn: string | null; featured: boolean; authorName: string | null; titleId: string; title: { title: string; year: number } }) => ({
           id: r.id,
           rating: r.rating,
           headline: r.headline,

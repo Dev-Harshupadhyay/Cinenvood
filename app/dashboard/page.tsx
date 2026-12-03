@@ -51,7 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const toPoster = (row: (typeof likedTitles)[number]) => {
     const t = row.title;
-    const ratings = t.reviews.map((r) => r.rating);
+    const ratings = (t.reviews as { rating: number }[]).map((r: { rating: number }) => r.rating);
     return {
       id: t.id,
       slug: t.slug,
@@ -64,7 +64,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       tmdbScore: t.tmdbScore ?? null,
       reviewCount: t._count.reviews,
       likes: t._count.likes,
-      communityScore: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null
+      communityScore: ratings.length ? Math.round((ratings.reduce((a: number, b: number) => a + b, 0) / ratings.length) * 10) / 10 : null
     };
   };
 
