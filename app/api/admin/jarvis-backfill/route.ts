@@ -6,6 +6,7 @@ import { LIMITS, rateLimit } from '@/lib/rate-limit';
 import { getImdbReviews, getImdbTitle, searchImdbTitles, imdbTitleNamesMatch } from '@/lib/imdbio';
 import { generateAutoJarvisReviewOnce, imdbTitleFields } from '@/lib/jarvis-auto-review';
 import { JARVIS_AUTHOR, JARVIS_SOURCE_LANG, JARVIS_LEGACY_SOURCE_LANGS } from '@/lib/jarvis-rulebook';
+import { getOwnerStyleSamples } from '@/lib/jarvis-samples';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,26 +41,8 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   const limit = parsed.success ? parsed.data.limit : 3;
 
-  const ownerEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase();
-  const owner = ownerEmail ? await prisma.user.findUnique({ where: { email: ownerEmail }, select: { id: true, name: true } }) : null;
-  const personal = owner
-    ? await prisma.review.findMany({
-        where: { userId: owner.id, status: 'PUBLISHED', spoiler: false, editorial: false, body: { not: '' } },
-        orderBy: { createdAt: 'desc' },
-        take: 6,
-        select: { headline: true, body: true, sourceLang: true }
-      })
-    : [];
-  const names = [...new Set(['CiNEMAsFLiX', owner?.name].filter((name): name is string => Boolean(name)))];
-  const editorial = personal.length >= 6 || names.length === 0
-    ? []
-    : await prisma.review.findMany({
-        where: { editorial: true, status: 'PUBLISHED', spoiler: false, authorName: { in: names }, body: { not: '' } },
-        orderBy: { createdAt: 'desc' },
-        take: 6 - personal.length,
-        select: { headline: true, body: true, sourceLang: true }
-      });
-  const styleSamples = [...personal, ...editorial].slice(0, 6);
+  const ownerContext = await getOwnerStyleSamples();
+  const styleSamples = ownerContext.samples;
 
   if (styleSamples.length === 0) {
     return NextResponse.json(

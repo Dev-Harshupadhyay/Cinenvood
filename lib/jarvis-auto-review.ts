@@ -75,6 +75,36 @@ function metadataFor(title: ImdbTitle) {
   };
 }
 
+/**
+ * Evidence se rating anchor banao — model ko "dhamaake se 9/10" dene se roko.
+ * IMDb score aur public review ratings ka consensus nikalta hai.
+ */
+function ratingAnchorFor(title: ImdbTitle, reviews: OpinionSource[]) {
+  const imdb = title.rating;
+  const rated = reviews.map((review) => review.authorRating).filter((value): value is number => typeof value === 'number' && value >= 1 && value <= 10);
+  const consensus = rated.length ? Math.round((rated.reduce((sum, value) => sum + value, 0) / rated.length) * 10) / 10 : null;
+  const anchor = imdb !== null ? imdb : consensus;
+  return {
+    imdbScore: imdb,
+    publicReviewAverage: consensus,
+    ratedReviewCount: rated.length,
+    guidance: anchor === null
+      ? 'No numeric evidence. Stay cautious: 5-7, and state that the verdict is early.'
+      : `Suggested range: ${Math.max(1, Math.round(anchor) - 1)}–${Math.min(10, Math.round(anchor) + 1)}. Do not go outside it without strong evidence.`
+  };
+}
+
+/** Final shape — ek hi jagah se banaya jaata hai taaki guards consistent rahein. */
+function buildDraft(input: JarvisAutoDraft): JarvisAutoDraft {
+  return {
+    headlineEn: input.headlineEn,
+    bodyEn: input.bodyEn,
+    headlineHi: input.headlineHi,
+    bodyHi: input.bodyHi,
+    rating: input.rating
+  };
+}
+
 const inFlight = new Map<string, Promise<JarvisAutoDraft | null>>();
 
 export async function generateAutoJarvisReviewOnce(key: string, input: {
@@ -130,6 +160,9 @@ FORMAT RULES FOR THIS TASK
 TITLE METADATA (verified, JSON):
 ${JSON.stringify(metadataFor(input.title))}
 
+RATING ANCHOR (derive your score from this, never from vibes):
+${JSON.stringify(ratingAnchorFor(input.title, input.imdbReviews))}
+
 PUBLIC NON-SPOILER REVIEW EVIDENCE (JSON; may be empty):
 ${JSON.stringify(opinions)}
 
@@ -164,6 +197,7 @@ rating must be an integer from 1 to 10.`;
     let headlineHi = clean(record.headlineHi, 120);
     let bodyHi = conciseReview(clean(record.bodyHi, 1400));
 
+    // Voice check: owner ke samples chahiye hi — warna generic AI critic banta hai.
     if (!headlineEn || bodyEn.length < 60) return null;
 
     // The Hinglish edition is mandatory. If the model skipped it, translate the
@@ -173,6 +207,15 @@ rating must be an integer from 1 to 10.`;
       if (!translated) return null;
       bodyHi = conciseReview(translated.body);
       headlineHi = (translated.headline ?? headlineHi).slice(0, 120);
+    }
+
+    // Rating anchor guard: model ko anchor se zyada door jaane na do.
+    const anchor = ratingAnchorFor(input.title, input.imdbReviews);
+    const anchorValue = anchor.imdbScore ?? anchor.publicReviewAverage;
+    if (anchorValue !== null && Math.abs(rating - Math.round(anchorValue)) > 2) {
+      console.warn(`[jarvis] rating ${rating} drifted from evidence anchor ${anchorValue}; clamping`);
+      const clamped = Math.max(1, Math.min(10, Math.round(anchorValue) + (rating > anchorValue ? 1 : -1)));
+      return buildDraft({ headlineEn, bodyEn, headlineHi, bodyHi, rating: clamped });
     }
 
     // Spoiler guard: never store a review that announces a giveaway.

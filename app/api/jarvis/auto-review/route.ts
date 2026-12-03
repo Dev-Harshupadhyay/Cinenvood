@@ -5,6 +5,7 @@ import { getImdbReviews, getImdbTitle, imdbTitleNamesMatch, searchImdbTitles } f
 import { generateAutoJarvisReviewOnce, imdbTitleFields } from '@/lib/jarvis-auto-review';
 import { JARVIS_AUTHOR, JARVIS_SOURCE_LANG, JARVIS_LEGACY_SOURCE_LANGS } from '@/lib/jarvis-rulebook';
 import { clientIp, LIMITS, rateLimit } from '@/lib/rate-limit';
+import { getOwnerStyleSamples, styleSourceLabel } from '@/lib/jarvis-samples';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -114,21 +115,44 @@ async function ensureImdbTitleRecord(imdb: NonNullable<Awaited<ReturnType<typeof
   return created.id;
 }
 
-async function getOwnerContext() {
-  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const owner = email ? await prisma.user.findUnique({ where: { email }, select: { id: true, name: true } }) : null;
-  const personalSamples = owner ? await prisma.review.findMany({
-    where: { userId: owner.id, status: 'PUBLISHED', spoiler: false, editorial: false, body: { not: '' } },
-    orderBy: { createdAt: 'desc' }, take: 6,
-    select: { headline: true, body: true, sourceLang: true }
-  }) : [];
-  const names = [...new Set(['CiNEMAsFLiX', owner?.name].filter((name): name is string => Boolean(name)))];
-  const editorialSamples = personalSamples.length >= 6 || names.length === 0 ? [] : await prisma.review.findMany({
-    where: { editorial: true, status: 'PUBLISHED', spoiler: false, authorName: { in: names }, body: { not: '' } },
-    orderBy: { createdAt: 'desc' }, take: 6 - personalSamples.length,
-    select: { headline: true, body: true, sourceLang: true }
-  });
-  return { samples: [...personalSamples, ...editorialSamples].slice(0, 6) };
+/**
+ * IMDbio down ho to catalogue row se hi verified metadata bana lo.
+ * Pehle IMDbio fail hone par Jarvis 502 deta tha — user ko "review hi nahi
+ * likh raha" jaisa lagta tha, jabki apna data already DB mein tha.
+ */
+function imdbTitleFromLocalTitle(row: {
+  imdbId: string | null;
+  title: string;
+  year: number;
+  mediaType: string;
+  overview: string;
+  poster: string;
+  director: string | null;
+  cast: string | null;
+  genres: string;
+  runtime: number;
+  imdbRating: number | null;
+}): NonNullable<Awaited<ReturnType<typeof getImdbTitle>>> | null {
+  if (!row.imdbId) return null;
+  let genres: string[] = [];
+  let cast: { name: string; role: string }[] = [];
+  try { genres = JSON.parse(row.genres); } catch { genres = []; }
+  try { cast = JSON.parse(row.cast ?? '[]'); } catch { cast = []; }
+  return {
+    imdbId: row.imdbId,
+    title: row.title,
+    titleLocalized: null,
+    kind: row.mediaType === 'tv' ? 'tvSeries' : 'movie',
+    coverUrl: row.poster || null,
+    plot: row.overview || null,
+    summaries: [],
+    year: row.year || null,
+    duration: row.runtime || null,
+    rating: row.imdbRating,
+    genres,
+    directors: row.director ? row.director.split(',').map((name) => ({ name: name.trim(), pictureUrl: null, characters: [] })).filter((person) => person.name) : [],
+    stars: cast.slice(0, 12).map((person) => ({ name: person.name, pictureUrl: null, characters: person.role ? [person.role] : [] }))
+  };
 }
 
 async function getJarvisRecord(titleId: string): Promise<JarvisRecord | null> {
@@ -150,9 +174,15 @@ export async function POST(req: Request) {
     if (parsed.data.titleId && !resolved.title) return NextResponse.json({ status: 'unavailable', error: 'Catalogue title not found.' }, { status: 404 });
     if (!resolved.imdbId) return NextResponse.json({ status: 'unavailable', error: 'Could not match this title to an exact IMDbio record.' }, { status: 404 });
 
-    const imdb = await getImdbTitle(resolved.imdbId);
+    let imdb = await getImdbTitle(resolved.imdbId).catch(() => null);
+    const cameFromImdbio = imdb !== null;
+    // IMDbio down/incomplete ho to apne DB ke verified row se aage barho.
+    if (!imdb && resolved.title) {
+      const row = await prisma.title.findUnique({ where: { id: resolved.title.id } });
+      imdb = row ? imdbTitleFromLocalTitle(row) : null;
+    }
     if (!imdb) return NextResponse.json({ status: 'unavailable', error: 'IMDbio title details are temporarily unavailable.' }, { status: 502 });
-    if (resolved.title) {
+    if (resolved.title && cameFromImdbio) {
       const allowedNames = [imdb.title, imdb.titleLocalized].filter((name): name is string => Boolean(name));
       const titleMatches = allowedNames.some((name) => imdbTitleNamesMatch(resolved.title!.title, name));
       const yearMatches = !resolved.title.year || !imdb.year || Math.abs(resolved.title.year - imdb.year) <= 1;
@@ -162,18 +192,35 @@ export async function POST(req: Request) {
     const titleId = await ensureImdbTitleRecord(imdb, resolved.title ? { id: resolved.title.id, imdbId: resolved.title.imdbId } : null);
     if (!titleId) return NextResponse.json({ status: 'unavailable', error: 'IMDbio title did not match the selected catalogue record.' }, { status: 409 });
 
+    const ownerContext = await getOwnerStyleSamples();
+
     const cached = await getJarvisRecord(titleId);
     if (cached) {
-      return NextResponse.json({ status: 'ready', cached: true, review: cached, imdbRating: imdb.rating, sources: 'IMDbio metadata; non-spoiler reviews used when available' }, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json(
+        {
+          status: 'ready',
+          cached: true,
+          review: cached,
+          imdbRating: imdb.rating,
+          sources: `Voice: ${styleSourceLabel(ownerContext.samples.length)} · IMDbio metadata`
+        },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
-
-    const ownerContext = await getOwnerContext();
 
     const gate = await rateLimit(`jarvis-auto:${clientIp(req)}`, LIMITS.jarvisAutoReview.limit, LIMITS.jarvisAutoReview.windowMs);
     if (!gate.ok) return NextResponse.json({ status: 'limited', error: 'Jarvis is drafting other movie reviews right now. Please try again shortly.' }, { status: 429 });
     if (!process.env.GEMINI_API_KEY?.trim()) return NextResponse.json({ status: 'disabled', error: 'Jarvis AI reviews are temporarily unavailable.' }, { status: 503 });
 
-    if (ownerContext.samples.length === 0) return NextResponse.json({ status: 'no-style', error: 'Jarvis needs a published, non-spoiler owner review as a style reference before it can create this review.' }, { status: 409 });
+    if (ownerContext.samples.length === 0) {
+      return NextResponse.json(
+        {
+          status: 'no-style',
+          error: 'Jarvis ko likhne ke liye tumhara kam se kam ek published, non-spoiler review chahiye. Koi bhi movie kholo, apna review likho — phir Jarvis usi andaaz mein likhna shuru karega.'
+        },
+        { status: 409 }
+      );
+    }
     const imdbReviews = await getImdbReviews(imdb.imdbId).catch(() => []);
     const draft = await generateAutoJarvisReviewOnce(imdb.imdbId, { title: imdb, styleSamples: ownerContext.samples, imdbReviews });
     if (!draft) return NextResponse.json({ status: 'unavailable', error: 'Jarvis could not prepare a grounded short English review right now.' }, { status: 502 });

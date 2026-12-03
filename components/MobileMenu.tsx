@@ -66,7 +66,6 @@ export default function MobileMenu({ items }: { items: Item[] }) {
             </nav>
 
             <div className="mobile-sheet-links" style={{ marginTop: 4 }}>
-              <Link href="/help" onClick={() => setOpen(false)}>Help &amp; legal</Link>
               <Link href="/about" onClick={() => setOpen(false)}>About</Link>
               <Link href="/dashboard" onClick={() => setOpen(false)}>My dashboard</Link>
               <Link href="/support" onClick={() => setOpen(false)}>Support the dev</Link>
