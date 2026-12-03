@@ -291,7 +291,7 @@ p { margin: 0; }
   top: calc(100% + 8px);
   left: 0;
   right: 0;
-  background: color-mix(in srgb, var(--surface) 96%, black);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px;
@@ -343,7 +343,7 @@ p { margin: 0; }
   right: 0;
   top: calc(100% + 10px);
   width: 250px;
-  background: color-mix(in srgb, var(--surface) 97%, black);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px;
@@ -1137,7 +1137,7 @@ p { margin: 0; }
 /* toast */
 .toast-wrap { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .toast {
-  background: color-mix(in srgb, var(--surface) 96%, black);
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--text);
   padding: 10px 16px;
@@ -2796,7 +2796,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 }
 .dev-logo {
   width: 68px; height: 68px; border-radius: 18px; display: grid; place-items: center;
-  background: #0a0c0c; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
   box-shadow: 0 14px 30px -20px var(--accent);
 }
 .dev-logo img { width: 52px; height: 52px; display: block; }
@@ -2873,7 +2873,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 
 /* trailer modal */
 .modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,0.64); backdrop-filter: blur(6px); }
-.modal-panel { width: min(840px, 100%); background: #0f1412; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
+.modal-panel { width: min(840px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
 .modal-head { display:flex; align-items:center; justify-content: space-between; gap:12px; padding:14px 16px; border-bottom:1px solid var(--border); }
 .yt-frame { position: relative; aspect-ratio: 16/9; background: #000; }
 .yt-frame iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
@@ -3216,7 +3216,7 @@ html, body { max-width: 100%; overflow-x: clip; }
   .jarvis-review-trigger { width: 100%; min-height: 44px; justify-self: stretch; }
   .modal-backdrop { align-items: center; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
   .modal-panel { width: 100%; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; }
-  .modal-head { position: sticky; top: 0; z-index: 2; background: #0f1412; padding: 12px; }
+  .modal-head { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 12px; }
   .modal-head .eyebrow { font-size: 9px; }
   .yt-frame { width: 100%; }
   .trailer-options-list { padding: 10px !important; }
@@ -3320,24 +3320,28 @@ html, body { max-width: 100%; overflow-x: clip; }
    ══════════════════════════════════════════════════════════════════ */
 .header-menu-toggle { display: none; }
 
+/* Mobile header: do row. Row 1 = brand + actions, row 2 = poora search.
+   Pehle `flex-wrap: nowrap` tha par search ko `flex: 1 1 100%` diya tha —
+   isliye search row todkar header se bahar nikal jaata tha. */
 @media (max-width: 900px) {
   .header-inner {
     height: auto;
-    padding: 9px 0 10px;
-    flex-wrap: nowrap;
+    padding: 8px 0 10px;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     row-gap: 8px;
   }
-  .brand { font-size: 16.5px; flex: 1 1 auto; min-width: 0; }
+  .brand { font-size: 16.5px; flex: 1 1 auto; min-width: 0; order: 1; }
   .brand em { display: none; }
   .nav-pill { display: none; }
   .header-right { order: 2; margin-left: 0; gap: 4px; flex: none; }
   .header-about { display: none; }
   .search {
-    order: 4;
-    flex: 1 1 100%;
+    order: 3;
+    flex: 1 0 100%;
     width: 100%;
+    max-width: 100%;
     margin-top: 0;
   }
   .search-field { height: 44px; }
@@ -3348,8 +3352,8 @@ html, body { max-width: 100%; overflow-x: clip; }
     display: grid;
     place-items: center;
     order: 3;
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
     flex: none;
     border: 1px solid var(--border);
     border-radius: 999px;
@@ -3358,6 +3362,12 @@ html, body { max-width: 100%; overflow-x: clip; }
     cursor: pointer;
   }
   .header-menu-toggle:active { background: var(--surface-2); }
+  /* hamburger row-1 mein rahe, search row-2 mein */
+  .header-menu-toggle { order: 2; margin-left: 2px; }
+  .header-right { order: 3; }
+  .search { order: 4; }
+
+  .site-header { position: sticky; }
 }
 
 /* mobile search dropdown full width, scrollable, above the tab bar */

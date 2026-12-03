@@ -131,8 +131,8 @@ export default function JarvisAutoReview({ imdbId, titleId, title, compact = fal
       {message ? <p className="faint" role="status">{message}</p> : null}
       {state === 'idle' ? (
         <p className="faint">
-          Is title par abhi koi review nahi hai. Jarvis owner ke published reviews se likhna seekh kar ek spoiler-free review
-          Hinglish aur English dono mein bana kar save karega — phir sabko yahi dikhega.
+          Is title par abhi koi review nahi hai. Jarvis Harsh ke apne published reviews se likhna seekh kar ek spoiler-free
+          review Hinglish aur English dono mein bana kar save karega — phir sabko yahi dikhega.
         </p>
       ) : null}
       <button type="button" className={`btn btn-primary jarvis-review-trigger${compact ? ' btn-sm' : ''}`} onClick={requestReview} disabled={state === 'loading'}>
