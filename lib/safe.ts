@@ -32,11 +32,27 @@ export async function settle<T>(promise: Promise<T>, fallback: T): Promise<Settl
   }
 }
 
-export async function settleAll(
-  promises: Promise<unknown>[],
-  fallbacks: unknown[]
-): Promise<{ data: any[]; error: string | null }> {
-  const results = await Promise.all(promises.map((p, i) => settle(p, fallbacks[i])));
+/**
+ * Multiple fetches, ek saath — error ek hi banner mein, par types intact.
+ *
+ * Tuple form zaroori hai: `settleAll([a, b], [fa, fb])` ka return type
+ * `[Awaited<A>, Awaited<B>]` milta hai. Pehle yahan `any[]` tha, jiski wajah se
+ * page par map/filter callbacks ke params implicit `any` ho jaate the aur
+ * `next build` ka type-check fail hota tha.
+ */
+export async function settleAll<const P extends readonly Promise<unknown>[], const F extends readonly unknown[]>(
+  promises: P,
+  fallbacks: F
+): Promise<{
+  data: { [K in keyof P]: P[K] extends Promise<infer R> ? R : never };
+  error: string | null;
+}> {
+  const results = await Promise.all(
+    promises.map((p, i) => settle(p as Promise<unknown>, (fallbacks as readonly unknown[])[i]))
+  );
   const error = results.find((r) => r.error)?.error ?? null;
-  return { data: results.map((r) => r.data), error };
+  return {
+    data: results.map((r) => r.data) as { [K in keyof P]: P[K] extends Promise<infer R> ? R : never },
+    error
+  };
 }

@@ -33,7 +33,7 @@ function createClient() {
 
   return base.$extends({
     query: {
-      async $allOperations({ args, query }) {
+      async $allOperations({ args, query }: { args: unknown; query: (a: unknown) => Promise<unknown> }) {
         try {
           return await query(args);
         } catch (err) {

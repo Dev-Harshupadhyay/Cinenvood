@@ -18,6 +18,13 @@ export type UnifiedSearchResult = {
   popularity?: number;
 };
 
+type SearchableRow = {
+  id: string; slug: string; imdbId: string | null; tmdbId: number | null;
+  mediaType: string; title: string; year: number; poster: string;
+  imdbRating: number | null; tmdbScore: number | null;
+  reviews: { rating: number }[];
+};
+
 const MAX_RESULTS = 48;
 const normalize = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -64,9 +71,9 @@ export async function searchEverywhere(input: string): Promise<UnifiedSearchResu
   ]);
 
   const normalizedQuery = normalize(q);
-  const local: UnifiedSearchResult[] = localRows.map((row) => {
-    const ratings = row.reviews.map((review) => review.rating);
-    const communityScore = ratings.length ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : null;
+  const local: UnifiedSearchResult[] = (localRows as SearchableRow[]).map((row) => {
+    const ratings = row.reviews.map((review: { rating: number }) => review.rating);
+    const communityScore = ratings.length ? ratings.reduce((sum: number, rating: number) => sum + rating, 0) / ratings.length : null;
     return {
       key: `catalogue-${row.id}`, title: row.title, year: row.year, poster: row.poster,
       score: communityScore !== null ? Math.round(communityScore * 10) / 10 : row.tmdbScore ?? row.imdbRating,
