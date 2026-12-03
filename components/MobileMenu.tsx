@@ -79,7 +79,7 @@ export default function MobileMenu({ items }: { items: Item[] }) {
             <p className="faint" style={{ fontSize: 11, lineHeight: 1.6, marginTop: 'auto' }}>
               © {new Date().getFullYear()} CINEVOOD · All rights reserved —{' '}
               <a href="https://nmct-studio.vercel.app" target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>
-                NMCT Studio
+                Harsh
               </a>
             </p>
           </div>

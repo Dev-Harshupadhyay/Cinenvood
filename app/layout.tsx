@@ -131,7 +131,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   rel="noreferrer"
                   className="footer-maker"
                 >
-                  Harsh <span className="footer-maker-tag">NMCT Studio</span>
+                  Harsh
                 </a>
               </span>
               <span>Next.js · Prisma · Auth.js · TMDB + IMDbio metadata</span>
