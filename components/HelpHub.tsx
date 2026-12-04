@@ -87,7 +87,7 @@ const SECTIONS: Section[] = [
     body: [
       'Hum sirf wahi store karte hain jo account ke liye chahiye: naam, email, avatar URL, reviews, comments aur watchlist. Passwords store nahi hote — Google OAuth use hota hai.',
       'Account delete karne ke liye support se request karo; 7 din ke andar data hata diya jaata hai.',
-      'Jarvis Q&A aur Jarvis review ke liye sirf selected title ka metadata aur relevant public non-spoiler reviews configured Google Gemini API ko bheje jaate hain. Doosre users ke email, profile ya private account data nahi bheje jaate.'
+      'Movie page ke review form mein Jarvis use karne par selected title ka metadata, aapke notes, aur style matching ke liye aapke apne published reviews aapki consent ke baad configured Google Gemini API ko bheje jaate hain. Kisi doosre user ke reviews ya private account data nahi bheje jaate. Draft apne aap publish nahi hota.'
     ]
   },
   {
@@ -96,9 +96,9 @@ const SECTIONS: Section[] = [
     kicker: 'AI reviews',
     title: 'Jarvis reviews kaise kaam karte hain',
     body: [
-      'Jarvis owner ke apne published reviews se likhne ka andaaz seekhta hai — sentence rhythm, warmth, directness, Hinglish-English mix.',
-      'Har review strict rulebook follow karta hai: sirf verified metadata + available non-spoiler evidence, koi spoiler nahi, koi fake personal claim nahi, aur clearly labelled AI verdict.',
-      'Review ek baar banta hai aur DB mein save hota hai, phir sab visitors ko wahi Hinglish aur English dono editions mein dikhta hai. AI galat ho sakta hai — details verify karo.'
+      'Jarvis sirf movie ke review form ke andar hai. Sign-in ke baad apne review notes likho aur “Ask Jarvis to review this movie” button dabao.',
+      'Jarvis aapke apne pichhle published reviews se language, rhythm aur writing style analyze karta hai. Current notes hi movie ke baare mein aapki opinion ka source rahenge.',
+      'Title details, notes aur aapke selected past reviews Gemini ko bhejne se pehle consent maanga jaata hai. Draft editable hai; publish karne se pehle khud check karo.'
     ]
   },
   {

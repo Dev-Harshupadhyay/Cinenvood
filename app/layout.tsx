@@ -91,40 +91,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Analytics />
         <footer className="site-footer">
           <div className="container">
-            <div className="footer-grid">
+            <div className="footer-simple">
               <div>
-                <div className="brand" style={{ fontSize: 18, marginBottom: 8 }}>
-                  CINE<span className="dot">·</span>MOOD
-                </div>
-                <p className="faint" style={{ fontSize: 13, maxWidth: 300, lineHeight: 1.7 }}>
-                  Cinematic discovery, community verdicts aur honest reviews — ek hi jagah. Movies are art; yahan uspe baat hoti hai, files share nahi hoti.
+                <div className="brand" style={{ fontSize: 18, marginBottom: 6 }}>CINE<span className="dot">·</span>MOOD</div>
+                <p className="faint" style={{ fontSize: 12, maxWidth: 420, lineHeight: 1.65, margin: 0 }}>
+                  Cinematic discovery, community verdicts aur honest reviews — movies are art; yahan files share nahi hoti.
                 </p>
               </div>
-              <div>
-                <h4>Explore</h4>
-                <Link href="/movies">All movies</Link>
-                <Link href="/movies?sort=rating">Top rated</Link>
-                <Link href="/movies?sort=newest">Newest</Link>
-                <Link href="/reviews">Reviews feed</Link>
-              </div>
-              <div>
-                <h4>Community</h4>
-                <Link href="/community">Members</Link>
-                <Link href="/dashboard">Dashboard</Link>
-                <Link href="/login">Sign in</Link>
-              </div>
-              <div>
-                <h4>About</h4>
-                <Link href="/about">How it works</Link>
-                <Link href="/support">Support the dev</Link>
-                <Link href="/admin">Admin</Link>
-              </div>
+              <nav className="footer-about-links" aria-label="About and help">
+                <Link href="/about" className="footer-about-primary">About CINE·MOOD</Link>
+                <Link href="/about#help">FAQ &amp; help</Link>
+                <Link href="/support">Support</Link>
+              </nav>
             </div>
             <div className="footer-bottom">
-              <span>
-                © {new Date().getFullYear()} CINEVOOD · All rights reserved · Harsh
-              </span>
-              <span>Next.js · Prisma · Auth.js · TMDB + IMDbio metadata</span>
+              <span>© {new Date().getFullYear()} CINEVOOD · All rights reserved · Harsh</span>
+              <span>About, FAQ, privacy &amp; legal information <Link href="/about#help">on one page</Link></span>
             </div>
           </div>
         </footer>

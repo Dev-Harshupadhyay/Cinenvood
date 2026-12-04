@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { searchEverywhere } from '@/lib/search';
-import JarvisAutoReview from '@/components/JarvisAutoReview';
 import PosterImage from '@/components/PosterImage';
 
 export const metadata: Metadata = {
@@ -38,7 +37,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <div className="search-result-title">{item.title}</div>
               <div className="search-result-meta">{item.year || 'Year TBA'} · {item.source === 'catalogue' ? 'In catalogue' : item.source === 'imdb' ? 'IMDbio discovery' : 'TMDB discovery'}</div>
             </Link>
-            {item.titleId || item.imdbId ? <JarvisAutoReview imdbId={item.imdbId} titleId={item.titleId} title={item.title} compact /> : null}
           </div>
         ))}
       </div>

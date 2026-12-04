@@ -32,10 +32,10 @@ export default function MobileMenu({ items }: { items: Item[] }) {
       <button
         type="button"
         className="header-menu-toggle"
-        aria-label="Open menu"
+        aria-label={open ? 'Close menu' : 'Open navigation menu'}
         aria-expanded={open}
         aria-controls="mobile-menu"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen((value) => !value)}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -66,9 +66,9 @@ export default function MobileMenu({ items }: { items: Item[] }) {
             </nav>
 
             <div className="mobile-sheet-links" style={{ marginTop: 4 }}>
-              <Link href="/about" onClick={() => setOpen(false)}>About</Link>
+              <Link href="/about" onClick={() => setOpen(false)}>About · How it works &amp; FAQ</Link>
               <Link href="/dashboard" onClick={() => setOpen(false)}>My dashboard</Link>
-              <Link href="/support" onClick={() => setOpen(false)}>Support the dev</Link>
+              <Link href="/support" onClick={() => setOpen(false)}>Support the developer</Link>
             </div>
 
             <div className="mobile-sheet-row">

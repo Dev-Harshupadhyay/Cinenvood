@@ -1679,7 +1679,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     bottom: 0;
     z-index: 70;
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
     background: var(--glass);
@@ -3437,3 +3437,97 @@ html, body { max-width: 100%; overflow-x: clip; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+
+/* Header navigation fits desktop widths without squeezing the search field. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .nav-pill { display: none; }
+  .header-menu-toggle {
+    display: grid; place-items: center; order: 3; width: 40px; height: 40px; flex: none;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); cursor: pointer;
+  }
+  .search { order: 4; flex: 1 1 180px; min-width: 160px; width: auto; }
+  .header-right { order: 5; gap: 5px; }
+  .header-menu-toggle:hover, .header-menu-toggle:focus-visible { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+}
+@media (min-width: 1181px) {
+  .search { min-width: 180px; flex: 1 1 300px; width: min(360px, 30vw); }
+  .nav-pill { flex: none; }
+  .nav-link { padding-inline: clamp(8px, 1vw, 14px); }
+}
+@media (max-width: 900px) {
+  .header-menu-toggle { width: 42px; height: 42px; color: var(--text); border-color: var(--border-strong); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent); }
+  .header-menu-toggle svg { width: 21px; height: 21px; }
+}
+.mobile-sheet { background: rgba(0,0,0,.24); }
+.mobile-sheet-panel { width: min(360px, 92vw); min-height: 100dvh; max-height: 100dvh; }
+.mobile-sheet-links a { min-height: 44px; display: flex; align-items: center; }
+.mobile-sheet-close { width: 40px; height: 40px; }
+@media (prefers-reduced-motion: reduce) { .mobile-sheet-panel { animation: none; } }
+
+.footer-simple { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 0 14px; }
+.footer-about-links { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.footer-about-links a { color: var(--muted); font-size: 12px; padding: 8px 11px; border-radius: 999px; border: 1px solid var(--border); }
+.footer-about-links a:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); }
+.footer-about-links .footer-about-primary { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, var(--border)); font-weight: 650; }
+.footer-bottom a { color: var(--accent); }
+@media (max-width: 600px) {
+  .footer-simple { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .footer-about-links { justify-content: flex-start; }
+  .footer-about-links a { padding: 8px 10px; }
+}
+
+/* Movie review composer: clear spacing and a cohesive purple rating/assistant treatment. */
+.review-composer { display: grid; gap: 15px; }
+.review-composer .field { margin: 0; }
+.review-composer .score-block {
+  --tone: #a78bfa;
+  margin: 0;
+  border-color: color-mix(in srgb, #a78bfa 46%, var(--border));
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(167,139,250,.18) 0%, transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, #a78bfa 7%, var(--surface)) 0%, var(--surface) 100%);
+  box-shadow: inset 0 1px 0 rgba(196,181,253,.1), 0 16px 42px -34px rgba(139,92,246,.5);
+}
+.review-composer .score-block[data-tone] { --tone: #a78bfa; }
+.review-composer .sb-dial { border-color: rgba(167,139,250,.5); box-shadow: inset 0 0 0 6px rgba(167,139,250,.1); }
+.review-composer .sb-word { color: #c4b5fd; border-color: rgba(167,139,250,.48); background: rgba(139,92,246,.14); }
+.review-composer .sb-stars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; margin: 0 0 8px; }
+.review-composer .sb-star {
+  display: grid; place-items: center; min-width: 0; min-height: 34px; padding: 2px 0;
+  border: 0; border-radius: 8px; background: transparent; color: #645b79; cursor: pointer;
+  transition: color .16s ease, background .16s ease, transform .16s ease;
+}
+.review-composer .sb-star[data-on='true'] { color: #b794ff; }
+.review-composer .sb-star:hover { color: #d7c4ff; background: rgba(167,139,250,.12); transform: translateY(-1px); }
+.review-composer .sb-star:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 1px; }
+.review-composer .sb-star svg { width: clamp(15px, 2.8vw, 21px); height: auto; }
+.review-composer .sb-range::-webkit-slider-runnable-track { background: linear-gradient(90deg, #a78bfa, rgba(167,139,250,.28)); }
+.review-composer .sb-range::-webkit-slider-thumb { background: #a78bfa; box-shadow: 0 2px 12px rgba(167,139,250,.55); }
+.review-composer .sb-range::-moz-range-track { background: linear-gradient(90deg, #a78bfa, rgba(167,139,250,.28)); }
+.review-composer .sb-range::-moz-range-thumb { background: #a78bfa; }
+.review-composer .review-jarvis-assist {
+  border-color: rgba(167,139,250,.34);
+  background: linear-gradient(140deg, rgba(139,92,246,.12), color-mix(in srgb, var(--surface) 94%, #8b5cf6));
+  padding: 15px;
+  border-radius: 14px;
+}
+.review-composer .review-jarvis-actions .btn {
+  color: #f4efff; border-color: rgba(167,139,250,.42);
+  background: linear-gradient(135deg, #7c3aed, #6d4bd1);
+  box-shadow: 0 8px 20px -12px rgba(139,92,246,.8);
+}
+.review-composer .review-jarvis-actions .btn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.review-composer .review-jarvis-actions .btn:disabled { opacity: .55; }
+@media (max-width: 560px) {
+  .review-composer { gap: 12px; padding: 15px; }
+  .review-composer .score-block { padding: 14px; }
+  .review-composer .sb-stars { gap: 1px; }
+  .review-composer .sb-star { min-height: 31px; }
+}
+.review-composer-entry .review-entry-button {
+  color: #f4efff; border-color: rgba(167,139,250,.42);
+  background: linear-gradient(135deg, #7c3aed, #6d4bd1);
+  box-shadow: 0 8px 20px -12px rgba(139,92,246,.8);
+}
+.review-composer-entry .review-entry-button:hover { filter: brightness(1.1); transform: translateY(-1px); }

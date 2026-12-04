@@ -17,7 +17,6 @@ import { avatarGradient, formatRuntime, initials } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 import { getImdbReviews, getImdbTitleForCatalogue } from '@/lib/imdbio';
 import ImdbTrailer from '@/components/ImdbTrailer';
-import JarvisAutoReview from '@/components/JarvisAutoReview';
 import PosterImage from '@/components/PosterImage';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -67,10 +66,7 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
     ...r,
     title: { id: title.id, slug: title.slug, title: title.title, year: title.year, poster: title.poster, imdbId: title.imdbId, mediaType: title.mediaType, imdbRating: title.imdbRating }
   }));
-  const savedJarvisReview = reviews.find((review) =>
-    review.editorial && review.authorName?.trim().toLowerCase() === 'jarvis' && review.sourceLang?.startsWith('jarvis-auto')
-  ) ?? null;
-  const reviewsForCards = allReviewsForCards.filter((review) => !review.sourceLang?.startsWith('jarvis-auto'));
+  const reviewsForCards = allReviewsForCards;
   const myReview = sessionUser ? reviewsForCards.find((r) => r.user?.email === sessionUser.email) ?? null : null;
   const related = similar.filter((t) => t.id !== title.id).slice(0, 5);
   const score = title.communityScore ?? imdbRating ?? title.tmdbScore ?? 0;
@@ -218,23 +214,6 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
             <EditionSwitch current={edition} compact />
           </div>
 
-          <div id="jarvis-review" style={{ scrollMarginTop: 92 }}>
-            <JarvisAutoReview
-              titleId={title.id}
-              imdbId={title.imdbId}
-              title={title.title}
-              initialReview={savedJarvisReview ? {
-                id: savedJarvisReview.id,
-                rating: savedJarvisReview.rating,
-                headlineHi: savedJarvisReview.headlineHi,
-                bodyHi: savedJarvisReview.bodyHi,
-                headlineEn: savedJarvisReview.headlineEn,
-                bodyEn: savedJarvisReview.bodyEn
-              } : null}
-              initialImdbRating={imdbRating}
-            />
-          </div>
-
           <ReviewComposer
             titleId={title.id}
             titleName={title.title}
@@ -246,7 +225,7 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
           {reviewsForCards.length === 0 ? (
             <div className="empty">
               <b>No reviews yet</b>
-              Pehla verdict tumhara ho sakta hai — ya upar se Jarvis review banao, jo sabko dikhega.
+              Pehla verdict tumhara ho sakta hai. Apni raay likho aur rating do.
             </div>
           ) : (
             <div className="review-list">
