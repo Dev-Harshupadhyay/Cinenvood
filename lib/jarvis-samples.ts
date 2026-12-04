@@ -6,7 +6,7 @@ export type StyleSample = { headline: string | null; body: string; sourceLang: s
 export type OwnerContext = {
   samples: StyleSample[];
   /** Kahan se mile — admin UI/preview ke liye, taaki debugging aasaan ho. */
-  source: 'admin account' | 'admin members' | 'editorial byline' | 'none';
+  source: 'admin account' | 'admin members' | 'editorial byline' | 'any editorial' | 'none';
 };
 
 const SAMPLE_LIMIT = 6;
@@ -67,7 +67,23 @@ export async function getOwnerStyleSamples(): Promise<OwnerContext> {
       })
     : [];
 
-  return { samples: editorial, source: editorial.length ? 'editorial byline' : 'none' };
+  if (editorial.length) return { samples: editorial, source: 'editorial byline' };
+
+  /**
+   * 4) Last resort: koi bhi editorial review.
+   *
+   * Kabhi kabhi byline kisi aur naam se hota hai (purana import, alag spelling).
+   * Us case mein bhi Jarvis ko voice milni chahiye — warna feature silently
+   * "no-style" error deta rehta hai. Editorial reviews site ke apne likhe hue
+   * hote hain, isliye voice source ke taur par safe hain.
+   */
+  const anyEditorial = await prisma.review.findMany({
+    where: { editorial: true, status: 'PUBLISHED', spoiler: false, body: { not: '' } },
+    orderBy: { createdAt: 'desc' },
+    take: SAMPLE_LIMIT,
+    select: { headline: true, body: true, sourceLang: true }
+  });
+  return { samples: anyEditorial, source: anyEditorial.length ? 'any editorial' : 'none' };
 }
 
 /** Human-readable count — "3 of the owner's own published reviews". */
