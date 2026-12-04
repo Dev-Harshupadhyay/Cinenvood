@@ -78,21 +78,22 @@ export default function ReviewComposer({
           rating,
           language: 'match',
           spoiler,
-          useOwnReviews: false,
-          styleSample: notes,
+          useOwnReviews: true,
+          styleSample: '',
           short: true,
           consent: true
         })
       });
       const payload: unknown = await response.json().catch(() => null);
-      const data = typeof payload === 'object' && payload !== null ? payload as { error?: unknown; draft?: unknown } : {};
+      const data = typeof payload === 'object' && payload !== null ? payload as { error?: unknown; draft?: unknown; styleSources?: unknown } : {};
       if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Jarvis short review nahi bana saka.');
       const draft = typeof data.draft === 'object' && data.draft !== null ? data.draft as { headline?: unknown; body?: unknown } : null;
       if (!draft || typeof draft.body !== 'string' || typeof draft.headline !== 'string') throw new Error('Jarvis ne incomplete draft diya.');
       setBody(draft.body);
       if (draft.headline.trim()) setHeadline(draft.headline.slice(0, 90));
       setJarvisConsent(false);
-      setJarvisMessage('Short draft ready—publish se pehle edit/check kar lo.');
+      const sources = typeof data.styleSources === 'number' ? data.styleSources : 0;
+      setJarvisMessage(`Draft ready${sources ? ` · ${sources} of your past reviews used for style` : ' · using a natural style (no past published reviews found yet)'}. Edit/check before publishing.`);
     } catch (cause) {
       setJarvisMessage(cause instanceof Error ? cause.message : 'Jarvis temporarily unavailable hai.');
     } finally {
@@ -123,7 +124,7 @@ export default function ReviewComposer({
 
   if (!open) {
     return (
-      <div className="panel" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+      <div className="panel review-composer-entry" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 200 }}>
           <h3 style={{ fontSize: 17, marginBottom: 4 }}>{existing ? 'Your review' : 'Write a review'}</h3>
           <p className="faint" style={{ fontSize: 13 }}>
@@ -132,15 +133,15 @@ export default function ReviewComposer({
               : `Share your verdict on ${titleName} — rating, headline and a few lines.`}
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>
-          {existing ? 'Edit review' : 'Write review'}
+        <button type="button" className={`btn btn-primary${existing ? '' : ' review-entry-button'}`} onClick={() => setOpen(true)}>
+          {existing ? 'Edit review' : 'Write review with Jarvis'}
         </button>
       </div>
     );
   }
 
   return (
-    <form className="panel" onSubmit={submit}>
+    <form className="panel review-composer" onSubmit={submit}>
       <div className="panel-title">
         <span>{existing ? 'Edit your review' : 'New review'} · {titleName}</span>
         <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">
@@ -176,23 +177,9 @@ export default function ReviewComposer({
         />
       </div>
 
-      <div className="review-jarvis-assist">
-        <label className="checkbox">
-          <input type="checkbox" checked={jarvisConsent} onChange={(e) => setJarvisConsent(e.target.checked)} />
-          Jarvis ko mere notes aur title details bhejkar ek short editable draft banane ki permission deta/deti hoon. Draft apne aap publish nahi hoga.
-        </label>
-        <div className="review-jarvis-actions">
-          <button type="button" className="btn btn-ghost" onClick={askJarvis} disabled={jarvisBusy || body.trim().length < 40 || !jarvisConsent}>
-            {jarvisBusy ? 'Jarvis short draft bana raha hai…' : '✦ Jarvis se short review draft'}
-          </button>
-          {jarvisMessage ? <span className="faint" role="status">{jarvisMessage}</span> : <span className="faint">Pehle apne thoughts likho; Jarvis unhe 2–3 sentence mein shape karega.</span>}
-        </div>
-      </div>
-
-      {/* ── the verdict comes after the words, not before them ───────── */}
       <div className="score-block" data-tone={verdict.tone}>
         <div className="score-block-head">
-          <span className="sb-eyebrow">Your verdict</span>
+          <span className="sb-eyebrow">Your rating</span>
           <span className="sb-word">{verdict.label}</span>
         </div>
 
@@ -203,7 +190,7 @@ export default function ReviewComposer({
           </div>
 
           <div className="sb-right">
-            <div className="sb-ticks" role="radiogroup" aria-label="Rating out of 10">
+            <div className="sb-stars" role="radiogroup" aria-label="Rating out of 10">
               {Array.from({ length: 10 }).map((_, i) => {
                 const value = i + 1;
                 return (
@@ -213,11 +200,13 @@ export default function ReviewComposer({
                     role="radio"
                     aria-checked={value === rating}
                     aria-label={`${value} out of 10`}
-                    className="sb-tick"
+                    className="sb-star"
                     data-on={value <= rating}
                     onClick={() => changeRating(value)}
                   >
-                    <span />
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill={value <= rating ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
+                    </svg>
                   </button>
                 );
               })}
@@ -242,6 +231,20 @@ export default function ReviewComposer({
           <span>10 · MASTERPIECE</span>
         </div>
       </div>
+
+      <div className="review-jarvis-assist">
+        <label className="checkbox">
+          <input type="checkbox" checked={jarvisConsent} onChange={(e) => setJarvisConsent(e.target.checked)} />
+          I agree to send my notes, this movie’s details, and up to five of my own past published, non-spoiler reviews to Jarvis for a style-matched draft. It will not publish automatically.
+        </label>
+        <div className="review-jarvis-actions">
+          <button type="button" className="btn btn-ghost" onClick={askJarvis} disabled={jarvisBusy || body.trim().length < 40 || !jarvisConsent}>
+            {jarvisBusy ? 'Jarvis is matching your style…' : '✦ Ask Jarvis to review this movie'}
+          </button>
+          {jarvisMessage ? <span className="faint" role="status">{jarvisMessage}</span> : <span className="faint">Jarvis will study your past reviews for your wording and rhythm; your notes stay the only source of your opinion.</span>}
+        </div>
+      </div>
+
 
       <label className="checkbox" style={{ marginBottom: 14 }}>
         <input type="checkbox" checked={spoiler} onChange={(e) => { setSpoiler(e.target.checked); setJarvisConsent(false); setJarvisMessage(''); }} />

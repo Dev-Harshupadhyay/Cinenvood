@@ -67,7 +67,9 @@ export async function draftReviewInUserStyle(input: {
   };
 
   const languageRule = input.language === 'match'
-    ? 'Match the user’s own writing language and code-switching shown in the style samples. Keep the same natural Hinglish/English mix; do not translate their voice into formal Hindi.'
+    ? styleSamples.length
+      ? 'Match the user’s own writing language and code-switching shown in the style samples. Keep the same natural Hinglish/English mix; do not translate their voice into formal Hindi.'
+      : 'Use natural Roman-script Hinglish mixed with conversational English; do not use formal Hindi or claim to match a personal style sample.'
     : input.language === 'hinglish'
       ? 'Write natural Roman-script Hinglish mixed with English, like an Indian movie fan. Do not use formal Hindi or Devanagari.'
       : 'Write in natural English while preserving the user’s conversational tone.';
@@ -79,7 +81,7 @@ export async function draftReviewInUserStyle(input: {
 
 IMPORTANT RULES:
 - This is a draft for the user to edit, not a published review. Never save or publish it.
-- The style samples are supplied by this same user. Read them closely and apply the derived voice guide below to language mix, vocabulary, rhythm, sentence length, punctuation, paragraph flow, and level of formality. Make the result sound like the user's natural writing, not a generic AI critic. These are per-request few-shot examples, not model fine-tuning. Do not copy sentences, distinctive phrases, opinions, or movie-specific details from those samples.
+- If style samples are provided, they are supplied by this same user. Use them only for language mix, vocabulary, rhythm, sentence length, punctuation, paragraph flow, and formality; do not copy sentences, phrases, opinions, or movie-specific details. If no samples are provided, use a clear, natural, conversational style and do not claim to imitate anyone. Samples are per-request examples, not model fine-tuning.
 - The user’s NOTES are the only source for what they personally liked, disliked, felt, noticed, or recommend. Never invent that they watched a scene, felt an emotion, liked a performance, or hold an opinion not explicitly present in the notes.
 - IMDbio METADATA is the factual source for title, year, plot, genres, runtime, director, cast, and score. Do not add outside facts or use model memory. Include only metadata details that help the review and are relevant to the notes.
 - IMDb ratings are reference metadata, not the user’s rating or opinion. The user-selected rating is fixed at ${input.rating}/10; do not change it or present the IMDb rating as theirs.

@@ -61,20 +61,14 @@ Gemini       → "It was decent, but nowhere near Train to Busan."  ← correct
 
 ---
 
-## 5. Jarvis: grounded movie intelligence and editorial summaries
+## 5. Jarvis review drafting and editorial summaries
 
-`/jarvis` uses the existing Gemini integration with retrieval from one published Cinevood title, its catalogue metadata, optional live IMDbio details/reviews, and up to ten published non-spoiler community reviews. Answers cite the source IDs returned by the API. If a fact or review evidence is missing, Jarvis is instructed to say it cannot verify it; it does not use private profile data or hidden/spoiler reviews. This is grounded prompting/retrieval, not model fine-tuning or training.
+Jarvis review drafting is available inside the movie-page review form (there is no standalone Jarvis page or home/search button). A signed-in member writes their own notes, chooses their rating, and explicitly consents before requesting a draft. `POST /api/jarvis/review` loads up to five of that same member’s own published, non-spoiler reviews, derives a lightweight style guide, and passes those examples plus the selected title metadata and notes to Gemini. The notes are the only source of the member’s opinions. The result is an editable short draft; it is never saved or published automatically. This is per-request prompting, not fine-tuning. Rate limiting and server-side `GEMINI_API_KEY` configuration apply.
 
-In the product, **/admin → Editorial → Jarvis review summary** can prepare a bilingual synthesis only when that title has at least one published non-spoiler Cinevood community review. The generated text is a summary of those actual opinions, not a fabricated first-person review. An admin must verify and explicitly publish it. The command-line helper follows the same evidence requirement and creates a new editorial record rather than overwriting an existing review.
+The admin editorial summary is separate: **/admin → Editorial → Jarvis review summary** can prepare a bilingual synthesis only when a title has published non-spoiler Cinevood community reviews. It summarizes those actual opinions rather than inventing first-person viewing claims. An admin verifies and explicitly publishes it. The command-line helper follows the same evidence requirement and creates an editorial record rather than overwriting an existing review.
 
 ```bash
 node prisma/ghostwrite.mjs --title colony-2026
 node prisma/ghostwrite.mjs --title colony-2026 --notes "summarize the pacing opinions"
 node prisma/ghostwrite.mjs --title colony-2026 --save
 ```
-
-The Q&amp;A endpoint is `POST /api/jarvis`, rate-limited per client IP. Gemini requires the server-only `GEMINI_API_KEY`; without it the feature reports that it is unavailable rather than returning fabricated answers.
-
-The **Review in my style** mode searches IMDbio directly for a title, displays its poster and cast, and creates an editable draft using the signed-in user’s own published non-spoiler reviews as voice references plus the user’s notes. It never writes a review from other users’ opinions, changes the user’s rating, or auto-publishes. The user must explicitly consent before their notes, selected IMDbio title data, and up to five of their own reviews (or their own pasted style sample) are sent to Gemini. The key remains server-side. Sign-in is required; no own reviews means the user can paste a writing sample they authored. This is per-request prompting, not model fine-tuning.
-
-The public **cached Jarvis review** flow is separate: the title detail page renders an existing saved review immediately; when none exists, the visitor clicks **Generate Jarvis Review**, which calls `POST /api/jarvis/auto-review`. The server builds one bilingual Hinglish/English AI editorial review from IMDbio title facts and any available public non-spoiler review evidence, using up to five of the owner’s published non-spoiler reviews only for high-level style. It persists one result per title in the existing `Review` fields as a published `Jarvis` editorial record; later visitors receive that cached record. An existing owner or editorial review remains untouched; Jarvis is saved as a separate editorial record alongside it. Admin editorial publishing can create additional editorial entries without overwriting the earlier one. No Prisma schema change is needed, and Jarvis's editorial rating is excluded from community scores and counts. The review is clearly labeled AI-generated and does not claim the owner personally watched the title. Generation is rate-limited and requires `GEMINI_API_KEY`, configured IMDbio, and owner style samples; absent prerequisites fail closed rather than fabricating a review.

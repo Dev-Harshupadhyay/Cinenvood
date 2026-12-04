@@ -60,7 +60,7 @@ async function resolveReviewTitle(titleId?: string, imdbId?: string): Promise<Im
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: 'Sign in to draft a review in your own style.' }, { status: 401 });
+  if (!user) return NextResponse.json({ error: 'Sign in to ask Jarvis to draft a review from your own review history.' }, { status: 401 });
 
   const gate = await rateLimit(`jarvis-review:${user.id}`, LIMITS.jarvisReview.limit, LIMITS.jarvisReview.windowMs);
   if (!gate.ok) {
@@ -80,9 +80,14 @@ export async function POST(req: Request) {
 
   const [title, ownReviews] = await Promise.all([
     resolveReviewTitle(parsed.data.titleId, parsed.data.imdbId),
-    parsed.data.useOwnReviews
+    parsed.data.useOwnReviews && user
       ? prisma.review.findMany({
-          where: { userId: user.id, status: 'PUBLISHED', spoiler: false, editorial: false, body: { not: '' } },
+          where: {
+            userId: user.id,
+            status: 'PUBLISHED',
+            spoiler: false,
+            body: { not: '' }
+          },
           orderBy: { createdAt: 'desc' },
           take: 5,
           select: { headline: true, body: true, sourceLang: true }
@@ -96,10 +101,6 @@ export async function POST(req: Request) {
   if (ownReviews === null) {
     return NextResponse.json({ error: 'Your style samples are temporarily unavailable. Please try again later.' }, { status: 503 });
   }
-  if (ownReviews.length === 0 && parsed.data.styleSample.trim().length < 40) {
-    return NextResponse.json({ error: 'I could not find one of your published non-spoiler reviews. Paste at least 40 characters from a review you wrote, or publish one first.' }, { status: 409 });
-  }
-
   const draft = await draftReviewInUserStyle({
     title,
     notes: parsed.data.notes,
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
     title: { imdbId: title.imdbId, title: title.title, year: title.year, coverUrl: title.coverUrl },
     draft,
     styleSources: ownReviews.length,
-    manualStyleSampleUsed: !parsed.data.useOwnReviews,
+    manualStyleSampleUsed: !parsed.data.useOwnReviews && parsed.data.styleSample.trim().length > 0,
     note: 'This is an editable draft only. Review it yourself; it has not been saved or published.'
   }, { headers: { 'Cache-Control': 'no-store' } });
 }

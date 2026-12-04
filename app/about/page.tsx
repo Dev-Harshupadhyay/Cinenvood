@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import TelegramButton from '@/components/TelegramButton';
+import HelpHub from '@/components/HelpHub';
 
 export const metadata = {
   title: 'About CINE·MOOD',
@@ -46,7 +47,7 @@ export default function AboutPage() {
             <li><b>Like and comment</b> on other people&apos;s reviews — login required, Google or demo</li>
             <li><b>Watchlist</b> films you want to see, and like the ones you loved</li>
             <li><b>Browse</b> by genre, sort by trending, rating, newest or title</li>
-            <li><b>Jarvis</b> — ask grounded movie questions or draft a review in your own style using your own review samples and thoughts</li>
+            <li><b>Jarvis</b> — inside a movie’s review form, it can shape your notes using the style of your own past reviews</li>
             <li><b>Admin verdicts</b> — pinned editorial reviews show first, everywhere</li>
           </ul>
         </div>
@@ -92,10 +93,17 @@ export default function AboutPage() {
             <li>Prisma + <b>Supabase Postgres</b> (schema <code className="mono">cinemood</code>)</li>
             <li>Auth.js v5 — Google OAuth + demo email login, JWT sessions, role-based admin</li>
             <li>TMDB and IMDbio catalogue metadata · OMDb scores · official YouTube IFrame Player API</li>
-            <li>Grounded Jarvis movie Q&amp;A using published reviews and optional Gemini API</li>
+            <li>Movie-page Jarvis review drafts, matched to each signed-in member’s own past published reviews</li>
             <li>Custom CSS design system — 5 accent themes, real light mode, mobile-first</li>
           </ul>
         </div>
+      </section>
+
+      {/* ---------- ABOUT + FAQ / HELP ---------- */}
+      <section id="help" style={{ marginTop: 44 }}>
+        <div className="eyebrow">About · FAQ · Help</div>
+        <h2 style={{ fontSize: 'clamp(24px,3vw,34px)', marginBottom: 14 }}>Questions? Everything in one place.</h2>
+        <HelpHub />
       </section>
 
       {/* ---------- ABOUT THE DEV ---------- */}
@@ -115,7 +123,7 @@ export default function AboutPage() {
 
             <p className="muted" style={{ fontSize: 14, lineHeight: 1.85, margin: '12px 0 0' }}>
               Harsh builds and maintains CINE·MOOD end to end — Next.js frontend, Prisma data layer, Auth.js, admin
-              tooling, the review pipeline aur Jarvis (movie intelligence, grounded review summaries). Idea simple hai: cinema deserves better than a
+              tooling, the review pipeline aur movie pages ke andar Jarvis review assistant. Idea simple hai: cinema deserves better than a
               download table — ek aisi jagah jahan raay likhi jaaye, argument ho, aur spoiler se bacha jaaye.
             </p>
 
@@ -142,7 +150,7 @@ export default function AboutPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
-          <Link href="/help" className="btn btn-sm btn-ghost">Help &amp; legal</Link>
+          <Link href="/about#help" className="btn btn-sm btn-ghost">FAQ &amp; help</Link>
           
           <Link href="/reviews" className="btn btn-sm btn-ghost">Read the reviews</Link>
         </div>
