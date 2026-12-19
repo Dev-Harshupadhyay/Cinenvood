@@ -25,7 +25,7 @@ function isTrailerResponse(value: unknown): value is TrailerResponse {
 }
 
 function errorMessage(code?: string, configured?: boolean) {
-  if (code === 'no_trailer_source') return 'No TMDB trailer was found, and YouTube search is not configured yet.';
+  if (code === 'no_trailer_source') return 'No trailer match was found for this title yet. You can still search YouTube manually.';
   if (configured === false || code === 'missing_api_key') return 'YouTube trailer search is not configured yet.';
   if (code === 'quota_exceeded') return 'YouTube search quota is temporarily exhausted.';
   if (code === 'rate_limited') return 'Too many trailer searches. Please wait and try again.';
@@ -63,9 +63,15 @@ export default function ImdbTrailer({ title, year, tmdbId, mediaType = 'movie', 
       const matches = Array.isArray(data.results) ? data.results : [];
       setTrailers(matches);
       setSource(data.source === 'tmdb' || data.source === 'mixed' ? data.source : 'youtube');
-      const initialLanguage = matches.some((item) => item.language === 'en') ? 'en' : 'hi';
+      // 'other'-language results (null-iso TMDB clips) par bhi kuch dikhe —
+      // warna dono language buttons disabled aur list khaali rehti thi.
+      const initialLanguage = matches.some((item) => item.language === 'en')
+        ? 'en'
+        : matches.some((item) => item.language === 'hi')
+          ? 'hi'
+          : 'en';
       setLanguage(initialLanguage);
-      const first = matches.find((item) => item.language === initialLanguage);
+      const first = matches.find((item) => item.language === initialLanguage) ?? matches[0];
       if (matches.length === 0) setError('No trailer match found.');
       else if (first) setSelected(first.videoId);
     } catch (e) {
@@ -76,10 +82,12 @@ export default function ImdbTrailer({ title, year, tmdbId, mediaType = 'movie', 
   }
 
   const current = trailers.find((item) => item.videoId === selected);
-  const languageTrailers = trailers.filter((item) => item.language === language);
+  const byLanguage = trailers.filter((item) => item.language === language);
+  // En/hi mein kuch na ho to saare results dikhao (tab tak modal khaali mat rehne do).
+  const languageTrailers = byLanguage.length ? byLanguage : trailers;
   function switchLanguage(next: 'en' | 'hi') {
     setLanguage(next);
-    const first = trailers.find((item) => item.language === next);
+    const first = trailers.find((item) => item.language === next) ?? trailers[0];
     if (first) setSelected(first.videoId);
   }
   const youtubeSearch = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} ${year || ''} official trailer`)}`;

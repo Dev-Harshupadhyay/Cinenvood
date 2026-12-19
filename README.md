@@ -40,8 +40,8 @@ That is a deliberate product decision — it keeps the site legal, advertiser-sa
 | **Admin verdict** | Any review by an ADMIN gets a premium animated card — conic gradient border, Instrument Serif headline, drop cap, PINNED badge, signature |
 | **Dashboard** | Stats (reviews, likes received, comments, watchlist), my reviews, watchlist, editable profile |
 | **Admin panel** | Responsive control room: KPIs, moderation, catalogue, members, evidence-based Jarvis editorial summaries, TMDB import, YouTube trailer search, analytics and audit trail — password-only admin session |
-| **Trailers** | Saved English/Hindi links first; otherwise TMDB-linked YouTube trailers are tried before optional YouTube Data API search. In-page player, selected-video YouTube link, and manual search fallback remain available |
-| **Jarvis** | Available only inside the signed-in movie review form. It analyzes up to five of the current user’s own published reviews for writing style, then shapes the user’s own notes into an editable draft using verified title metadata. It never auto-publishes or copies another member’s style. |
+| **Trailers** | Saved English/Hindi links first; otherwise TMDB-linked YouTube trailers (Trailer/Teaser, with Featurette/Clip fallback) are tried, then YouTube search — Data API key optional, a keyless results-page search runs when `YOUTUBE_API_KEY` is empty. In-page player, selected-video YouTube link, and manual search fallback remain available |
+| **Jarvis** | In the signed-in movie review form Jarvis only **translates**: every published review is auto-translated between English and Hinglish so both editions read naturally — the review itself stays exactly what the member wrote (no AI drafting in the form). Admin-side Jarvis ghostwriting/editorial tools are separate and unchanged. |
 | **Auth** | Google OAuth for members; separate `ADMIN_EMAIL` + `ADMIN_PASSWORD` sign-in at `/admin/login`; a Google session alone never grants admin access |
 | **Guest mode** | Signed-out visitors get a `localStorage` guest id and **read-only** access — browse catalogue and read every review, no account created |
 | **Rate limiting** | Two-layer (instance memory + shared Postgres counter) on search, admin pages/actions, sign-in, reviews, comments, likes and analytics beacons — 429 + `Retry-After`, no bypass flag |
@@ -151,7 +151,7 @@ ADMIN_PASSWORD=""                    # set a strong password; admin sign-in at /
 AUTH_GOOGLE_ID=""                    # regular members
 AUTH_GOOGLE_SECRET=""
 TMDB_API_KEY=""                      # v3 key or v4 read token — both auto-detected
-YOUTUBE_API_KEY=""                   # optional: YouTube Data API v3 trailer search
+YOUTUBE_API_KEY=""                   # optional: YouTube Data API v3 trailer search (keyless results-page search is used when empty)
 IMDBIO_API_URL=""                    # optional: Render FastAPI service URL
 IMDBIO_API_TOKEN=""                  # same private token configured on Render
 GEMINI_API_KEY=""                    # Jarvis reviews (Hinglish + English), consent-gated drafts and translations

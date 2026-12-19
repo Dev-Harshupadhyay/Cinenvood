@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { parseList } from '@/lib/format';
+import { resolveMediaSrc } from '@/lib/media';
 import { withAuthor, withAuthors, type Authored } from '@/lib/reviews';
 
 export type PosterTitle = {
@@ -157,10 +158,10 @@ function mapTitle(t: any): PosterTitle {
     title: t.title,
     mediaType: t.mediaType === 'tv' ? 'tv' : 'movie',
     overview: t.overview ?? '',
-    backdrop: t.backdrop ?? '',
+    backdrop: resolveMediaSrc(t.backdrop, 'w1280'),
     year: t.year,
     runtime: t.runtime,
-    poster: t.poster,
+    poster: resolveMediaSrc(t.poster),
     imdbId: t.imdbId ?? null,
     genres: parseList<string>(t.genres),
     imdbRating: t.imdbRating,
@@ -256,7 +257,7 @@ export async function getHomeData(): Promise<HomeData> {
   const hero = featured
     ? {
         ...mapTitle(featured),
-        backdrop: ((featured as any).backdrop as string) ?? '',
+        backdrop: resolveMediaSrc((featured as any).backdrop as string, 'w1280'),
         overview: ((featured as any).overview as string) ?? '',
         director: (featured as any).director as string | null,
         cast: parseList<{ name: string; role: string }>((featured as any).cast)
@@ -273,7 +274,13 @@ export async function getFeatured() {
     select: { ...titleSelect, backdrop: true, overview: true, director: true, cast: true }
   });
   if (!row) return null;
-  return { ...mapTitle(row), backdrop: (row as any).backdrop, overview: (row as any).overview, director: (row as any).director, cast: parseList<{ name: string; role: string }>((row as any).cast) };
+  return {
+    ...mapTitle(row),
+    backdrop: resolveMediaSrc((row as any).backdrop, 'w1280'),
+    overview: (row as any).overview,
+    director: (row as any).director,
+    cast: parseList<{ name: string; role: string }>((row as any).cast)
+  };
 }
 
 export async function getTitleBySlug(slug: string): Promise<TitleDetail | null> {
@@ -296,6 +303,8 @@ export async function getTitleBySlug(slug: string): Promise<TitleDetail | null> 
   const communityRatings: number[] = reviewRows.filter((review) => !review.editorial).map((review) => review.rating);
   return {
     ...row,
+    poster: resolveMediaSrc(row.poster),
+    backdrop: resolveMediaSrc(row.backdrop, 'w1280'),
     reviews: withAuthors(reviewRows) as Authored<ReviewRow>[],
     genres: parseList<string>(row.genres),
     cast: parseList<{ name: string; role: string }>(row.cast),

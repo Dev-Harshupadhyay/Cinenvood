@@ -26,15 +26,10 @@ export default function ReviewComposer({
   const [spoiler, setSpoiler] = useState(existing?.spoiler ?? false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [jarvisBusy, setJarvisBusy] = useState(false);
-  const [jarvisConsent, setJarvisConsent] = useState(false);
-  const [jarvisMessage, setJarvisMessage] = useState('');
   const router = useRouter();
   const verdict = verdictFor(rating);
   function changeRating(value: number) {
     setRating(value);
-    setJarvisConsent(false);
-    setJarvisMessage('');
   }
 
   if (!authed) {
@@ -51,54 +46,6 @@ export default function ReviewComposer({
         </a>
       </div>
     );
-  }
-
-  async function askJarvis() {
-    setError('');
-    setJarvisMessage('');
-    const notes = body.trim();
-    if (notes.length < 40) {
-      setJarvisMessage('Jarvis ke liye apne thoughts 40+ characters mein pehle likho.');
-      return;
-    }
-    if (!jarvisConsent) {
-      setJarvisMessage('Jarvis draft banane se pehle consent tick karo.');
-      return;
-    }
-
-    setJarvisBusy(true);
-    try {
-      const response = await fetch('/api/jarvis/review', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({
-          titleId,
-          ...(imdbId ? { imdbId } : {}),
-          notes,
-          rating,
-          language: 'match',
-          spoiler,
-          useOwnReviews: true,
-          styleSample: '',
-          short: true,
-          consent: true
-        })
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      const data = typeof payload === 'object' && payload !== null ? payload as { error?: unknown; draft?: unknown; styleSources?: unknown } : {};
-      if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Jarvis short review nahi bana saka.');
-      const draft = typeof data.draft === 'object' && data.draft !== null ? data.draft as { headline?: unknown; body?: unknown } : null;
-      if (!draft || typeof draft.body !== 'string' || typeof draft.headline !== 'string') throw new Error('Jarvis ne incomplete draft diya.');
-      setBody(draft.body);
-      if (draft.headline.trim()) setHeadline(draft.headline.slice(0, 90));
-      setJarvisConsent(false);
-      const sources = typeof data.styleSources === 'number' ? data.styleSources : 0;
-      setJarvisMessage(`Draft ready${sources ? ` · ${sources} of your past reviews used for style` : ' · using a natural style (no past published reviews found yet)'}. Edit/check before publishing.`);
-    } catch (cause) {
-      setJarvisMessage(cause instanceof Error ? cause.message : 'Jarvis temporarily unavailable hai.');
-    } finally {
-      setJarvisBusy(false);
-    }
   }
 
   async function submit(e: React.FormEvent) {
@@ -134,7 +81,7 @@ export default function ReviewComposer({
           </p>
         </div>
         <button type="button" className={`btn btn-primary${existing ? '' : ' review-entry-button'}`} onClick={() => setOpen(true)}>
-          {existing ? 'Edit review' : 'Write review with Jarvis'}
+          {existing ? 'Edit review' : 'Write review'}
         </button>
       </div>
     );
@@ -172,9 +119,12 @@ export default function ReviewComposer({
           minLength={20}
           maxLength={4000}
           value={body}
-          onChange={(e) => { setBody(e.target.value); setJarvisMessage(''); setJarvisConsent(false); }}
+          onChange={(e) => setBody(e.target.value)}
           placeholder="What worked, what didn't, and who should watch it…"
         />
+        <p className="faint" style={{ fontSize: 11.5, marginTop: 5 }}>
+          Apni language mein jaise mann ho waise likho — publish karte hi Jarvis ise English aur Hinglish dono mein translate kar dega, baaki sab aapka apna review rahega.
+        </p>
       </div>
 
       <div className="score-block" data-tone={verdict.tone}>
@@ -232,29 +182,15 @@ export default function ReviewComposer({
         </div>
       </div>
 
-      <div className="review-jarvis-assist">
-        <label className="checkbox">
-          <input type="checkbox" checked={jarvisConsent} onChange={(e) => setJarvisConsent(e.target.checked)} />
-          I agree to send my notes, this movie’s details, and up to five of my own past published, non-spoiler reviews to Jarvis for a style-matched draft. It will not publish automatically.
-        </label>
-        <div className="review-jarvis-actions">
-          <button type="button" className="btn btn-ghost" onClick={askJarvis} disabled={jarvisBusy || body.trim().length < 40 || !jarvisConsent}>
-            {jarvisBusy ? 'Jarvis is matching your style…' : '✦ Ask Jarvis to review this movie'}
-          </button>
-          {jarvisMessage ? <span className="faint" role="status">{jarvisMessage}</span> : <span className="faint">Jarvis will study your past reviews for your wording and rhythm; your notes stay the only source of your opinion.</span>}
-        </div>
-      </div>
-
-
       <label className="checkbox" style={{ marginBottom: 14 }}>
-        <input type="checkbox" checked={spoiler} onChange={(e) => { setSpoiler(e.target.checked); setJarvisConsent(false); setJarvisMessage(''); }} />
+        <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} />
         Contains spoilers
       </label>
 
       {error ? <p className="form-error">{error}</p> : null}
 
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" className="btn btn-primary" disabled={busy || jarvisBusy}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? 'Saving…' : existing ? 'Update review' : 'Publish review'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>

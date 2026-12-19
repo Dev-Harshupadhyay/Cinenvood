@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { searchImdbTitles } from '@/lib/imdbio';
 import { discoverTitlesByGenre, isGenreSearchTerm, searchTitles, type TmdbSearchItem } from '@/lib/tmdb';
 import { imgUrl } from '@/lib/tmdb-proxy';
+import { resolveMediaSrc } from '@/lib/media';
 
 export type UnifiedSearchResult = {
   key: string;
@@ -75,7 +76,7 @@ export async function searchEverywhere(input: string): Promise<UnifiedSearchResu
     const ratings = row.reviews.map((review: { rating: number }) => review.rating);
     const communityScore = ratings.length ? ratings.reduce((sum: number, rating: number) => sum + rating, 0) / ratings.length : null;
     return {
-      key: `catalogue-${row.id}`, title: row.title, year: row.year, poster: row.poster,
+      key: `catalogue-${row.id}`, title: row.title, year: row.year, poster: resolveMediaSrc(row.poster, 'w342'),
       score: communityScore !== null ? Math.round(communityScore * 10) / 10 : row.tmdbScore ?? row.imdbRating,
       mediaType: (row.mediaType === 'tv' ? 'tv' : 'movie') as 'tv' | 'movie', href: `/movies/${row.slug}`,
       titleId: row.id,
