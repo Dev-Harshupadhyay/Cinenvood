@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { resolveMediaSrc, type MediaSize } from '@/lib/media';
 
 type PosterImageProps = {
   src?: string | null;
@@ -43,7 +44,11 @@ export default function PosterImage({
   loading = 'lazy',
   style
 }: PosterImageProps) {
-  const initial = src || '';
+  // Raw TMDB paths ("/abc.jpg") ko relay par bhejo — warna browser site root
+  // par 404 karega aur fallback chain ke baad "thumbnail unavailable" aayega.
+  const size: MediaSize = width <= 342 ? 'w342' : width <= 500 ? 'w500' : width <= 780 ? 'w780' : 'w1280';
+  const initial = resolveMediaSrc(src, size);
+  const secondary = resolveMediaSrc(secondarySrc, size);
   const [imageUrl, setImageUrl] = useState(initial === PLACEHOLDER ? '' : initial);
   const [failed, setFailed] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -59,9 +64,9 @@ export default function PosterImage({
 
   const findFallbackPoster = useCallback(async () => {
     // step 1: alternate stored poster
-    if (step.current < 1 && secondarySrc && secondarySrc !== imageUrl) {
+    if (step.current < 1 && secondary && secondary !== imageUrl) {
       step.current = 1;
-      if (swapTo(secondarySrc)) return;
+      if (swapTo(secondary)) return;
     }
 
     // step 2: server-side lookup
@@ -89,7 +94,7 @@ export default function PosterImage({
     }
 
     setFailed(true);
-  }, [fallbackSource, imageUrl, imdbId, mediaType, secondarySrc, swapTo, title, year]);
+  }, [fallbackSource, imageUrl, imdbId, mediaType, secondary, swapTo, title, year]);
 
   // Poster missing ya placeholder ho to turant chain chalao.
   useEffect(() => {

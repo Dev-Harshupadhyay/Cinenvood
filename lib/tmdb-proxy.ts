@@ -15,6 +15,8 @@
  * isliye ISP block hone par bhi UI toota nahi dikhta.
  */
 
+import { TMDB_BARE_IMAGE } from './media';
+
 export const TMDB_API = 'https://api.themoviedb.org/3';
 export const TMDB_IMG = 'https://image.tmdb.org/t/p';
 
@@ -36,7 +38,15 @@ export function viaProxy(url: string): string {
 /** image.tmdb.org path -> humara /api/img route (browser ISP-safe). */
 export function imgUrl(path: string | null | undefined, size = 'w500'): string {
   if (!path) return '/posters/placeholder.svg';
-  if (path.startsWith('/')) return path; // already local (seed posters)
+  if (path.startsWith('/')) {
+    // Bare root file (jaise "/fayIt....jpg") TMDB ka apna image path hai —
+    // seed/local assets ("/posters/x.jpg") subdirectory mein hote hain.
+    // Bare path ko as-is chhodna = browser site root par 404 karega.
+    if (TMDB_BARE_IMAGE.test(path)) {
+      return `/api/img?p=${encodeURIComponent(`${size}/${path.slice(1)}`)}`;
+    }
+    return path; // already local (seed posters)
+  }
   const idx = path.indexOf('/t/p/');
   const rel = idx >= 0 ? path.slice(idx + 5) : path; // "w500/xyz.jpg"
   const withSize = rel.startsWith('w') || rel.startsWith('original') ? rel : `${size}/${path.replace(/^\/+/, '')}`;

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { siteUrl } from '@/lib/site';
+import { siteUrl, absoluteUrl } from '@/lib/site';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import PosterCard from '@/components/PosterCard';
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${title.title} (${title.year}) · ${title.mediaType === 'tv' ? 'Series' : 'Film'}`,
     description: title.overview.slice(0, 155),
     alternates: { canonical: `/movies/${title.slug}` },
-    openGraph: { title: `${title.title} (${title.year})`, description: title.overview.slice(0, 155), images: [title.poster] }
+    openGraph: { title: `${title.title} (${title.year})`, description: title.overview.slice(0, 155), images: [absoluteUrl(title.poster)] }
   };
 }
 
@@ -78,7 +78,7 @@ export default async function MoviePage({ params }: { params: Promise<{ slug: st
     description: imdbOverview,
     datePublished: String(imdbData?.year ?? title.year),
     genre: imdbGenres,
-    image: imdbPoster,
+    image: absoluteUrl(imdbPoster),
     director: imdbDirector ? { '@type': 'Person', name: imdbDirector } : undefined,
     aggregateRating:
       title.communityScore && title.communityReviewCount > 0

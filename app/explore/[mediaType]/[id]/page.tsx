@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { absoluteUrl } from '@/lib/site';
 import { fetchTitle, type MediaType } from '@/lib/tmdb';
 import { formatRuntime } from '@/lib/format';
 import { getCurrentUser } from '@/lib/session';
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ mediaType
   return {
     title: `${title.title} (${title.year})`,
     description: title.overview.slice(0, 155),
-    openGraph: { title: `${title.title} (${title.year})`, description: title.overview.slice(0, 155), images: [title.poster] }
+    openGraph: { title: `${title.title} (${title.year})`, description: title.overview.slice(0, 155), images: [absoluteUrl(title.poster)] }
   };
 }
 

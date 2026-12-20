@@ -10,6 +10,7 @@ import { getAnalytics } from '@/lib/queries';
 import { withAuthors } from '@/lib/reviews';
 import { tmdbConfigured } from '@/lib/tmdb';
 import { avatarGradient, initials, timeAgo } from '@/lib/format';
+import { resolveMediaSrc } from '@/lib/media';
 import TrailerForm from '@/components/TrailerForm';
 import AdminLogoutButton from '@/components/AdminLogoutButton';
 
@@ -342,7 +343,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <td>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 260 }}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={r.title.poster} alt="" style={{ width: 30, height: 44, objectFit: 'cover', borderRadius: 5 }} />
+                          <img src={resolveMediaSrc(r.title.poster, 'w342')} alt="" style={{ width: 30, height: 44, objectFit: 'cover', borderRadius: 5 }} />
                           <span>
                             <span className="t-title" style={{ display: 'block' }}>
                               {r.headline ?? r.title.title}
@@ -411,7 +412,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <td>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={t.poster} alt="" style={{ width: 28, height: 42, objectFit: 'cover', borderRadius: 5 }} />
+                          <img src={resolveMediaSrc(t.poster, 'w342')} alt="" style={{ width: 28, height: 42, objectFit: 'cover', borderRadius: 5 }} />
                           <span>
                             <Link href={`/movies/${t.slug}`} className="t-title">
                               {t.title}{t.mediaType === 'tv' ? <span className="mini-badge">SERIES</span> : null}

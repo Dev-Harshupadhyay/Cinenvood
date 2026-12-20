@@ -23,3 +23,14 @@ export const siteUrlSource = process.env.NEXT_PUBLIC_SITE_URL
     : process.env.VERCEL_URL
       ? 'VERCEL_URL'
       : 'localhost';
+
+/**
+ * OG/canonical metadata ke liye absolute URL.
+ * Relative media paths ("/api/img?p=...", "/posters/x.jpg") ko origin par le jaata hai;
+ * pehle se absolute URLs ko unchanged chhodta hai.
+ */
+export function absoluteUrl(pathOrUrl: string): string {
+  if (!pathOrUrl) return pathOrUrl;
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  return `${siteUrl}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
+}

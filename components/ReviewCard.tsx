@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { avatarGradient, avatarSrc, cleanHeadline, hasOwnName, initials, reviewByline, timeAgo } from '@/lib/format';
+import { verdictFor } from '@/lib/verdict';
 import { editionOf, type Edition } from '@/lib/edition';
 import LikeButton from './LikeButton';
 import FeatureButton from './FeatureButton';
@@ -123,6 +124,14 @@ export default function ReviewCard({
           </div>
         </div>
 
+        {/* Rating hamesha header par — badi review ho ya chhoti, number "Review by"
+            ke saath sequence mein dikhna chahiye, body ke end mein dhoondhna nahi. */}
+        {!isAutoJarvis ? (
+          <span className="rv-rating rv-rating--big" title={`Rated ${review.rating} out of 10 — ${verdictFor(review.rating).label}`}>
+            {review.rating}
+            <small>/10</small>
+          </span>
+        ) : null}
       </div>
 
       <Link href={`/movies/${review.title.slug}`} className="rv-movie">

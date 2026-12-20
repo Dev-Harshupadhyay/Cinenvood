@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { siteUrl } from '@/lib/site';
+import { siteUrl, absoluteUrl } from '@/lib/site';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Comments from '@/components/Comments';
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       type: 'article',
       title: `${review.title.title} — ${review.rating}/10`,
       description: review.body.replace(/\s+/g, ' ').slice(0, 150),
-      images: [review.title.poster]
+      images: [absoluteUrl(review.title.poster)]
     }
   };
 }
@@ -54,7 +54,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
     '@graph': [
       {
         '@type': 'Review',
-        itemReviewed: { '@type': 'Movie', name: review.title.title, datePublished: String(review.title.year), image: review.title.poster },
+        itemReviewed: { '@type': 'Movie', name: review.title.title, datePublished: String(review.title.year), image: absoluteUrl(review.title.poster) },
         reviewRating: { '@type': 'Rating', ratingValue: review.rating, bestRating: 10, worstRating: 1 },
         name: cleanHeadline(review.headline) || `${review.title.title} review`,
         reviewBody: text.body.slice(0, 500),
