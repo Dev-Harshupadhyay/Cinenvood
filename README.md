@@ -154,6 +154,7 @@ TMDB_API_KEY=""                      # v3 key or v4 read token — both auto-det
 YOUTUBE_API_KEY=""                   # optional: YouTube Data API v3 trailer search (keyless results-page search is used when empty)
 IMDBIO_API_URL=""                    # optional: Render FastAPI service URL
 IMDBIO_API_TOKEN=""                  # same private token configured on Render
+HEARTMOVIES_API_KEY=""                # optional: Heart Movies API poster/thumbnail source (priority 1)
 GEMINI_API_KEY=""                    # Jarvis reviews (Hinglish + English), consent-gated drafts and translations
 CRON_SECRET=""                       # shared secret for the scheduled TMDB sync (/api/tmdb/sync)
 OMDB_API_KEY=""                      # optional: RT / Metacritic scores

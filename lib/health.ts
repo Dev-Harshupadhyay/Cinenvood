@@ -19,7 +19,8 @@ const ENV_KEYS: [string, string, boolean][] = [
   ['IMDBIO_API_URL', 'IMDbio service URL', false],
   ['IMDBIO_API_TOKEN', 'IMDbio service token', false],
   ['YOUTUBE_API_KEY', 'YouTube Data API v3 key', false],
-  ['GEMINI_API_KEY', 'Gemini AI key', false]
+  ['GEMINI_API_KEY', 'Gemini AI key', false],
+  ['HEARTMOVIES_API_KEY', 'Heart Movies API key', false]
 ];
 
 export async function runHealth() {
